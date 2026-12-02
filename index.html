@@ -186,7 +186,7 @@
                     <h2 class="text-xl font-bold text-white flex items-center gap-2">
                         <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Rinci Per Baris (Bulanan)
                     </h2>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Otomatis terpisah per bulan (mulai dari Rp 0 saat ganti bulan baru). Denda Rp 2.000/hari otomatis dihitung setelah H+3.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 (besoknya setelah 3 hari) otomatis tambah Rp 2.000 per hari.</p>
                 </div>
                 <div class="flex items-center gap-2">
                     <label for="filter-bulan-rekap" class="text-xs text-slate-400 font-bold">Pilih Bulan:</label>
@@ -389,7 +389,7 @@
             renderRekapBulanan();
         });
 
-        // PARSER TANGGAL LENGKAP (MENDUKUNG FORMAT ANGKA MAUPUN NAMA BULAN INDONESIA/INGGRIS)
+        // PARSER TANGGAL AKURAT (MENDUKUNG FORMAT DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD, DAN TEKS BULAN INDO/INGGRIS)
         function parseTanggalIndo(strTanggal) {
             if (!strTanggal || typeof strTanggal !== 'string') return null;
 
@@ -422,18 +422,28 @@
                 }
             }
 
-            // 2. Cek format angka DD/MM/YYYY atau DD-MM-YYYY atau YYYY-MM-DD
+            // 2. Cek format angka DD/MM/YYYY atau MM/DD/YYYY atau YYYY-MM-DD
             const bagianTanggal = bersih.split(' ')[0];
             if (bagianTanggal.includes('/') || bagianTanggal.includes('-')) {
                 const sep = bagianTanggal.includes('/') ? '/' : '-';
                 const parts = bagianTanggal.split(sep);
                 if (parts.length === 3) {
+                    const p0 = parseInt(parts[0], 10);
+                    const p1 = parseInt(parts[1], 10);
+                    const p2 = parseInt(parts[2], 10);
+
                     if (parts[0].length === 4) {
-                        return new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+                        // Format YYYY-MM-DD
+                        return new Date(p0, p1 - 1, p2);
                     } else {
-                        const tahunRaw = parseInt(parts[2], 10);
-                        const tahun = tahunRaw < 100 ? 2000 + tahunRaw : tahunRaw;
-                        return new Date(tahun, parseInt(parts[1], 10) - 1, parseInt(parts[0], 10));
+                        const tahun = p2 < 100 ? 2000 + p2 : p2;
+                        // Deteksi cerdas DD/MM/YYYY vs MM/DD/YYYY:
+                        // Jika angka kedua > 12 (misal 11/28/2026), berarti p0 = bulan, p1 = hari
+                        if (p1 > 12 && p0 <= 12) {
+                            return new Date(tahun, p0 - 1, p1);
+                        }
+                        // Default Indonesia: p0 = hari, p1 = bulan (misal 28/11/2026)
+                        return new Date(tahun, p1 - 1, p0);
                     }
                 }
             }
@@ -445,7 +455,6 @@
         function getKodeBulanDariItem(item) {
             if (item.bulanRekap) return item.bulanRekap;
 
-            // Cek dari field tanggal / tanggalPinjam / createdAt / timestamp
             const tgl = parseTanggalIndo(item.tanggal || item.tanggalPinjam);
             if (tgl && !isNaN(tgl.getTime())) {
                 const yyyy = tgl.getFullYear();
@@ -460,15 +469,45 @@
                 }
             }
 
-            // Jika transaksi lama tidak punya format tanggal yang terbaca, masukkan ke November 2026
             return '2026-11';
         }
 
+        // CEK APAKAH TRANSAKSI VALID UNTUK REKAP (ABAIKAN YANG NOMINAL 10.000 / KHUSUS ACC KTP)
+        function isTransaksiValidRekap(item) {
+            const nominal = Number(item.nominal || 0);
+            const total = Number(item.total || 0);
+
+            if (nominal > 0 && nominal < 20000) {
+                return false;
+            }
+            if (nominal === 0 && total <= 20000) {
+                return false;
+            }
+            if (nominal === 0 && total === 0) {
+                return false;
+            }
+            return true;
+        }
+
+        function getNominalPokokItem(item) {
+            const nominal = Number(item.nominal || 0);
+            if (nominal >= 20000) return nominal;
+
+            const total = Number(item.total || 0);
+            if (total > 20000) {
+                const admin = typeof item.biayaAdmin === 'number' ? item.biayaAdmin : (item.jenis === 'KASBON' ? 10000 : 3500);
+                return Math.max(20000, total - admin);
+            }
+            return nominal;
+        }
+
+        // HITUNG DENDA: BEBAS DENDA SELAMA 3 HARI (H+3), BARU BESOKNYA (HARI KE-4 DST) DIHITUNG RP 2.000/HARI
         function hitungDendaKeterlambatan(item) {
             if (item.jenis !== 'KASBON') {
                 return { hariTelat: 0, nominalDenda: 0 };
             }
 
+            // Jika denda sudah dikunci saat dilunasi atau diarsipkan
             if (typeof item.dendaTerkunci === 'number') {
                 return {
                     hariTelat: Math.floor(item.dendaTerkunci / 2000),
@@ -476,29 +515,34 @@
                 };
             }
 
-            let tglTempo = parseTanggalIndo(item.tanggalJatuhTempo || item.tglTempo || item.jatuhTempoStr);
-            if (!tglTempo) {
-                const tglPinjam = parseTanggalIndo(item.tanggal);
-                if (tglPinjam) {
-                    tglTempo = new Date(tglPinjam.getFullYear(), tglPinjam.getMonth(), tglPinjam.getDate() + 3);
-                }
+            // Ambil tanggal pinjam sebagai patokan utama
+            let tglPinjam = parseTanggalIndo(item.tanggal || item.tanggalPinjam);
+            if (!tglPinjam && (item.createdAt || item.timestamp)) {
+                const d = new Date(item.createdAt || item.timestamp);
+                if (!isNaN(d.getTime())) tglPinjam = d;
             }
 
-            if (!tglTempo) {
+            if (!tglPinjam) {
                 return { hariTelat: 0, nominalDenda: 0 };
             }
 
+            // Tanggal pembanding: jika sudah LUNAS pakai tanggalLunas, jika belum lunas pakai hari ini
             let tglPembanding = new Date();
             if ((item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)') && item.tanggalLunas) {
                 const parsedLunas = parseTanggalIndo(item.tanggalLunas);
                 if (parsedLunas) tglPembanding = parsedLunas;
             }
 
-            const tglTempoReset = new Date(tglTempo.getFullYear(), tglTempo.getMonth(), tglTempo.getDate());
-            const tglBandingReset = new Date(tglPembanding.getFullYear(), tglPembanding.getMonth(), tglPembanding.getDate());
+            // Setel jam ke 00:00:00 agar hitungan hari kalender murni
+            const pinjamMidnight = new Date(tglPinjam.getFullYear(), tglPinjam.getMonth(), tglPinjam.getDate());
+            const bandingMidnight = new Date(tglPembanding.getFullYear(), tglPembanding.getMonth(), tglPembanding.getDate());
 
-            const selisihMs = tglBandingReset - tglTempoReset;
-            const hariTelat = Math.floor(selisihMs / (1000 * 60 * 60 * 24));
+            // Hitung berapa hari berjalan sejak tanggal pinjam
+            const totalHariBerjalan = Math.floor((bandingMidnight - pinjamMidnight) / (1000 * 60 * 60 * 24));
+
+            // Masa tenggang 3 hari (hari ke-0, ke-1, ke-2, ke-3 = 0 denda).
+            // Besoknya setelah 3 hari (hari ke-4 = telat 1 hari = Rp 2.000, hari ke-5 = telat 2 hari = Rp 4.000, dst)
+            const hariTelat = totalHariBerjalan - 3;
 
             if (hariTelat > 0) {
                 return {
@@ -573,6 +617,13 @@
         function hapusDanSimpanRekap(keyId) {
             const itemTarget = listKasbonGlobal.find(item => item.keyId === keyId);
             if (!itemTarget) return;
+
+            if (!isTransaksiValidRekap(itemTarget)) {
+                if (confirm(`Transaksi "${itemTarget.nama || 'Pembeli'}" bernominal Rp 10.000 (khusus ACC KTP) sehingga tidak masuk rekapan. Hapus dari antrean sekarang?`)) {
+                    database.ref('kasbon_list/' + keyId).remove();
+                }
+                return;
+            }
 
             if (!confirm(`Hapus transaksi "${itemTarget.nama || 'Pembeli'}" dari tabel antrean dan SIMPAN ke Rekapitulasi Bulanan?`)) {
                 return;
@@ -764,13 +815,12 @@
 
             selectBulan.innerHTML = '';
 
-            // Generate otomatis dari November 2026 sampai 12 bulan ke depan
             const now = new Date();
             const sekarangStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
             const daftarBulan = [];
             let tahun = 2026;
-            let bulanIdx = 10; // Mulai November 2026 (index 10)
+            let bulanIdx = 10; // Mulai November 2026
 
             for (let i = 0; i < 14; i++) {
                 const val = `${tahun}-${String(bulanIdx + 1).padStart(2, '0')}`;
@@ -853,12 +903,10 @@
             let adaData = false;
 
             semuaDataRekap.forEach(item => {
-                let nominal = Number(item.nominal || 0);
-                if (nominal < 20000) {
+                if (!isTransaksiValidRekap(item)) {
                     return;
                 }
 
-                // Hanya tampilkan data yang benar-benar cocok dengan bulan yang dipilih
                 const kodeBulanItem = getKodeBulanDariItem(item);
                 if (kodeBulanItem !== bulanDipilih) {
                     return;
@@ -867,6 +915,7 @@
                 adaData = true;
                 totalPelangganValid++;
 
+                let nominal = getNominalPokokItem(item);
                 let feeAdminDasar = hitungFeeAdminItem(item, nominal);
                 let infoDenda = hitungDendaKeterlambatan(item);
                 let totalKeuntunganItem = feeAdminDasar + infoDenda.nominalDenda;
