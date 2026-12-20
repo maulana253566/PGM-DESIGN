@@ -69,9 +69,7 @@
                 </h3>
                 <button onclick="tutupModalLokasi()" class="text-slate-400 hover:text-white text-lg"><i class="fas fa-times"></i></button>
             </div>
-            <div id="konten-detail-lokasi" class="space-y-2.5 text-xs text-slate-300">
-                <!-- Data GPS & Tombol Maps dimasukkan dinamis -->
-            </div>
+            <div id="konten-detail-lokasi" class="space-y-2.5 text-xs text-slate-300"></div>
         </div>
     </div>
 
@@ -181,18 +179,19 @@
 
         <!-- PANEL REKAPITULASI KEUANGAN BULANAN DETAIL PER BARIS -->
         <section class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6">
-            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-slate-800 pb-4 gap-3">
+            <div class="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-slate-800 pb-4 gap-3">
                 <div>
                     <h2 class="text-xl font-bold text-white flex items-center gap-2">
                         <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Rinci Per Baris (Bulanan)
                     </h2>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 (besoknya setelah 3 hari) otomatis tambah Rp 2.000 per hari.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 otomatis tambah Rp 2.000 per hari. Centang ≥ 2 baris lalu klik <b>Gabung</b> agar denda dihitung satu kesatuan.</p>
                 </div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-gabung-baris" onclick="gabungkanBarisTerpilih()" disabled class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-black transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-500 hover:text-slate-950 cursor-pointer">
+                        <i class="fas fa-object-group"></i> <span id="label-btn-gabung">Gabung (0)</span>
+                    </button>
                     <label for="filter-bulan-rekap" class="text-xs text-slate-400 font-bold">Pilih Bulan:</label>
-                    <select id="filter-bulan-rekap" onchange="gantiBulanRekap()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 font-bold">
-                        <!-- Opsi bulan di-generate otomatis -->
-                    </select>
+                    <select id="filter-bulan-rekap" onchange="gantiBulanRekap()" class="bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500 font-bold"></select>
                 </div>
             </div>
 
@@ -201,18 +200,19 @@
                 <table class="w-full text-left text-xs text-slate-300">
                     <thead class="bg-slate-900 text-slate-400 uppercase text-[9px] font-bold border-b border-slate-800">
                         <tr>
+                            <th class="p-2.5 w-8 text-center">Pilih</th>
                             <th class="p-2.5">Tanggal</th>
                             <th class="p-2.5">Nama Pembeli</th>
                             <th class="p-2.5">No. WhatsApp</th>
                             <th class="p-2.5">Nominal DANA</th>
                             <th class="p-2.5">Keuntungan Admin (+Denda)</th>
                             <th class="p-2.5">Status / Keterangan</th>
-                            <th class="p-2.5 text-center">Hapus Arsip</th>
+                            <th class="p-2.5 text-center">Pulihkan / Hapus</th>
                         </tr>
                     </thead>
                     <tbody id="tabel-rekap-rinci" class="divide-y divide-slate-900">
                         <tr>
-                            <td colspan="7" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data rekap untuk bulan ini.</td>
+                            <td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data rekap untuk bulan ini.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -263,6 +263,7 @@
         const database = firebase.database();
         const kasbonRef = database.ref('kasbon_list');
         const rekapArsipRef = database.ref('rekap_arsip');
+        const rekapGabunganRef = database.ref('rekap_gabungan');
         const adminAccRef = database.ref('admin_ktp_acc');
         const botLiburRef = database.ref('bot_status/libur_dadakan');
         const botRestartRef = database.ref('bot_status/restart_request');
@@ -270,6 +271,8 @@
         const PIN_ADMIN = "065147";
         let listKasbonGlobal = [];
         let listRekapArsipGlobal = [];
+        let listRekapGabunganGlobal = [];
+        let barisTerpilihUntukGabung = new Set();
         let totalProfitKotorSaatIni = 0;
         let isBotLiburDadakan = false;
 
@@ -296,7 +299,6 @@
             location.reload();
         }
 
-        // LISTENER SAKLAR BOT WA DARI FIREBASE
         botLiburRef.on('value', (snapshot) => {
             isBotLiburDadakan = (snapshot.val() === true);
             updateTampilanSaklarBot();
@@ -324,8 +326,7 @@
         }
 
         function toggleBotWhatsApp() {
-            const statusBaru = !isBotLiburDadakan;
-            botLiburRef.set(statusBaru);
+            botLiburRef.set(!isBotLiburDadakan);
         }
 
         function restartBotWhatsApp() {
@@ -389,7 +390,17 @@
             renderRekapBulanan();
         });
 
-        // PARSER TANGGAL AKURAT (MENDUKUNG FORMAT DD/MM/YYYY, MM/DD/YYYY, YYYY-MM-DD, DAN TEKS BULAN INDO/INGGRIS)
+        rekapGabunganRef.on('value', (snapshot) => {
+            const data = snapshot.val();
+            listRekapGabunganGlobal = [];
+            if (data) {
+                Object.keys(data).forEach(key => {
+                    listRekapGabunganGlobal.unshift({ gabunganKeyId: key, ...data[key], isGabungan: true });
+                });
+            }
+            renderRekapBulanan();
+        });
+
         function parseTanggalIndo(strTanggal) {
             if (!strTanggal || typeof strTanggal !== 'string') return null;
 
@@ -410,7 +421,6 @@
 
             const bersih = strTanggal.toLowerCase().replace(/,/g, ' ').trim();
 
-            // 1. Cek format teks seperti "25 nov 2026" atau "25 november 2026"
             const matchTeks = bersih.match(/(\d{1,2})[\s\-\/]+([a-z]+)[\s\-\/]+(\d{2,4})/);
             if (matchTeks) {
                 const hari = parseInt(matchTeks[1], 10);
@@ -422,7 +432,6 @@
                 }
             }
 
-            // 2. Cek format angka DD/MM/YYYY atau MM/DD/YYYY atau YYYY-MM-DD
             const bagianTanggal = bersih.split(' ')[0];
             if (bagianTanggal.includes('/') || bagianTanggal.includes('-')) {
                 const sep = bagianTanggal.includes('/') ? '/' : '-';
@@ -433,16 +442,12 @@
                     const p2 = parseInt(parts[2], 10);
 
                     if (parts[0].length === 4) {
-                        // Format YYYY-MM-DD
                         return new Date(p0, p1 - 1, p2);
                     } else {
                         const tahun = p2 < 100 ? 2000 + p2 : p2;
-                        // Deteksi cerdas DD/MM/YYYY vs MM/DD/YYYY:
-                        // Jika angka kedua > 12 (misal 11/28/2026), berarti p0 = bulan, p1 = hari
                         if (p1 > 12 && p0 <= 12) {
                             return new Date(tahun, p0 - 1, p1);
                         }
-                        // Default Indonesia: p0 = hari, p1 = bulan (misal 28/11/2026)
                         return new Date(tahun, p1 - 1, p0);
                     }
                 }
@@ -469,23 +474,16 @@
                 }
             }
 
-            return '2026-11';
+            return '2026-12';
         }
 
-        // CEK APAKAH TRANSAKSI VALID UNTUK REKAP (ABAIKAN YANG NOMINAL 10.000 / KHUSUS ACC KTP)
         function isTransaksiValidRekap(item) {
             const nominal = Number(item.nominal || 0);
             const total = Number(item.total || 0);
 
-            if (nominal > 0 && nominal < 20000) {
-                return false;
-            }
-            if (nominal === 0 && total <= 20000) {
-                return false;
-            }
-            if (nominal === 0 && total === 0) {
-                return false;
-            }
+            if (nominal > 0 && nominal < 20000) return false;
+            if (nominal === 0 && total <= 20000) return false;
+            if (nominal === 0 && total === 0) return false;
             return true;
         }
 
@@ -501,13 +499,11 @@
             return nominal;
         }
 
-        // HITUNG DENDA: BEBAS DENDA SELAMA 3 HARI (H+3), BARU BESOKNYA (HARI KE-4 DST) DIHITUNG RP 2.000/HARI
         function hitungDendaKeterlambatan(item) {
             if (item.jenis !== 'KASBON') {
                 return { hariTelat: 0, nominalDenda: 0 };
             }
 
-            // Jika denda sudah dikunci saat dilunasi atau diarsipkan
             if (typeof item.dendaTerkunci === 'number') {
                 return {
                     hariTelat: Math.floor(item.dendaTerkunci / 2000),
@@ -515,7 +511,6 @@
                 };
             }
 
-            // Ambil tanggal pinjam sebagai patokan utama
             let tglPinjam = parseTanggalIndo(item.tanggal || item.tanggalPinjam);
             if (!tglPinjam && (item.createdAt || item.timestamp)) {
                 const d = new Date(item.createdAt || item.timestamp);
@@ -526,22 +521,16 @@
                 return { hariTelat: 0, nominalDenda: 0 };
             }
 
-            // Tanggal pembanding: jika sudah LUNAS pakai tanggalLunas, jika belum lunas pakai hari ini
             let tglPembanding = new Date();
             if ((item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)') && item.tanggalLunas) {
                 const parsedLunas = parseTanggalIndo(item.tanggalLunas);
                 if (parsedLunas) tglPembanding = parsedLunas;
             }
 
-            // Setel jam ke 00:00:00 agar hitungan hari kalender murni
             const pinjamMidnight = new Date(tglPinjam.getFullYear(), tglPinjam.getMonth(), tglPinjam.getDate());
             const bandingMidnight = new Date(tglPembanding.getFullYear(), tglPembanding.getMonth(), tglPembanding.getDate());
 
-            // Hitung berapa hari berjalan sejak tanggal pinjam
             const totalHariBerjalan = Math.floor((bandingMidnight - pinjamMidnight) / (1000 * 60 * 60 * 24));
-
-            // Masa tenggang 3 hari (hari ke-0, ke-1, ke-2, ke-3 = 0 denda).
-            // Besoknya setelah 3 hari (hari ke-4 = telat 1 hari = Rp 2.000, hari ke-5 = telat 2 hari = Rp 4.000, dst)
             const hariTelat = totalHariBerjalan - 3;
 
             if (hariTelat > 0) {
@@ -642,14 +631,41 @@
             }
 
             rekapArsipRef.push(dataUntukArsip)
+                .then(() => database.ref('kasbon_list/' + keyId).remove())
                 .then(() => {
-                    return database.ref('kasbon_list/' + keyId).remove();
-                })
-                .then(() => {
-                    alert(`✅ Data "${itemTarget.nama || 'Pembeli'}" berhasil dihapus dari antrean dan DISIMPAN ke Rekap Bulanan!`);
+                    alert(`✅ Data "${itemTarget.nama || 'Pembeli'}" berhasil dihapus dari antrean dan DISIMPAN ke Rekap Bulanan! Bisa dipulihkan kapan saja dari tombol Pulihkan.`);
                 })
                 .catch((err) => {
                     alert("Gagal memindahkan data ke rekap: " + err.message);
+                });
+        }
+
+        // PULIHKAN DATA DARI REKAP ARSIP KE TABEL TRANSAKSI UTAMA (AGAR BISA DIEDIT / DIKLIK LUNAS)
+        function pulihkanKeTransaksiUtama(arsipKeyId) {
+            const itemArsip = listRekapArsipGlobal.find(item => item.arsipKeyId === arsipKeyId);
+            if (!itemArsip) return;
+
+            if (!confirm(`Pulihkan transaksi "${itemArsip.nama || 'Pembeli'}" kembali ke tabel Kelola Transaksi di atas agar bisa diedit / ditandai Lunas?`)) {
+                return;
+            }
+
+            const dataDipulihkan = { ...itemArsip };
+            delete dataDipulihkan.arsipKeyId;
+            delete dataDipulihkan.isArsip;
+            delete dataDipulihkan.diarsipkanPada;
+            delete dataDipulihkan.dendaTerkunci;
+
+            if (dataDipulihkan.status === 'LUNAS (ARSIP)') {
+                dataDipulihkan.status = 'BELUM LUNAS';
+            }
+
+            kasbonRef.push(dataDipulihkan)
+                .then(() => rekapArsipRef.child(arsipKeyId).remove())
+                .then(() => {
+                    alert(`↩️ Data "${itemArsip.nama || 'Pembeli'}" berhasil dipulihkan ke tabel Kelola Transaksi di atas!`);
+                })
+                .catch((err) => {
+                    alert("Gagal memulihkan data: " + err.message);
                 });
         }
 
@@ -663,6 +679,134 @@
             if (confirm("Hapus baris ini dari daftar Rekapitulasi Bulanan?")) {
                 rekapArsipRef.child(arsipKeyId).remove();
             }
+        }
+
+        // GABUNGKAN ≥ 2 BARIS TERPILIH MENJADI SATU KESATUAN (NOMINAL, ADMIN, DAN DENDA DIHITUNG SEKALI)
+        function togglePilihBarisGabung(rowUid) {
+            if (barisTerpilihUntukGabung.has(rowUid)) {
+                barisTerpilihUntukGabung.delete(rowUid);
+            } else {
+                barisTerpilihUntukGabung.add(rowUid);
+            }
+            updateTombolGabung();
+        }
+
+        function updateTombolGabung() {
+            const btn = document.getElementById('btn-gabung-baris');
+            const label = document.getElementById('label-btn-gabung');
+            const jumlah = barisTerpilihUntukGabung.size;
+            if (label) label.innerText = `Gabung (${jumlah})`;
+            if (btn) btn.disabled = jumlah < 2;
+        }
+
+        function gabungkanBarisTerpilih() {
+            if (barisTerpilihUntukGabung.size < 2) {
+                alert("Centang minimal 2 baris terlebih dahulu untuk digabungkan.");
+                return;
+            }
+
+            const barisDipilih = [];
+            barisTerpilihUntukGabung.forEach(uid => {
+                const found = window._mapBarisRekapSaatIni?.[uid];
+                if (found) barisDipilih.push(found);
+            });
+
+            if (barisDipilih.length < 2) return;
+
+            let totalNominal = 0;
+            let totalAdmin = 0;
+            let totalDasar = 0;
+            let adaBelumLunas = false;
+            let tglPatokan = barisDipilih[0].tanggal || '-';
+            let jenisPatokan = barisDipilih[0].jenis || 'KASBON';
+            let bulanPatokan = getKodeBulanDariItem(barisDipilih[0]);
+            const namaPertama = barisDipilih[0].nama || 'Pembeli';
+            const waPertama = barisDipilih[0].noHp || barisDipilih[0].whatsapp || '-';
+
+            // Ambil tanggal pinjam paling awal agar hitungan denda gabungan konsisten sebagai satu kesatuan
+            let tanggalPalingAwal = parseTanggalIndo(barisDipilih[0].tanggal || barisDipilih[0].tanggalPinjam);
+
+            barisDipilih.forEach(item => {
+                const nom = getNominalPokokItem(item);
+                const adm = hitungFeeAdminItem(item, nom);
+                totalNominal += nom;
+                totalAdmin += adm;
+                totalDasar += Number(item.total || (nom + adm));
+
+                const lunas = item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)' || item.status === 'LUNAS (ARSIP)';
+                if (!lunas) adaBelumLunas = true;
+
+                const tglItem = parseTanggalIndo(item.tanggal || item.tanggalPinjam);
+                if (tglItem && (!tanggalPalingAwal || tglItem < tanggalPalingAwal)) {
+                    tanggalPalingAwal = tglItem;
+                    tglPatokan = item.tanggal || item.tanggalPinjam || tglPatokan;
+                }
+            });
+
+            const totalGabunganSemua = totalNominal + totalAdmin;
+            if (!confirm(`Gabungkan ${barisDipilih.length} baris milik "${namaPertama}" menjadi 1 baris kesatuan senilai Rp ${totalGabunganSemua.toLocaleString('id-ID')} (Nominal Rp ${totalNominal.toLocaleString('id-ID')} + Admin Rp ${totalAdmin.toLocaleString('id-ID')})?`)) {
+                return;
+            }
+
+            const anggotaAsli = barisDipilih.map(item => {
+                const salinan = { ...item };
+                delete salinan.arsipKeyId;
+                delete salinan.keyId;
+                delete salinan.isArsip;
+                delete salinan.isGabungan;
+                delete salinan.gabunganKeyId;
+                delete salinan.fotoKtpBase64;
+                return salinan;
+            });
+
+            const dataGabunganBaru = {
+                nama: namaPertama,
+                noHp: waPertama,
+                tanggal: tglPatokan,
+                jenis: jenisPatokan,
+                bulanRekap: bulanPatokan,
+                nominal: totalNominal,
+                biayaAdmin: totalAdmin,
+                total: totalDasar > 0 ? totalDasar : totalGabunganSemua,
+                status: adaBelumLunas ? 'BELUM LUNAS' : 'LUNAS',
+                jumlahGabungan: barisDipilih.length,
+                anggotaGabungan: anggotaAsli,
+                digabungkanPada: new Date().toISOString()
+            };
+
+            rekapGabunganRef.push(dataGabunganBaru).then(() => {
+                const promisesHapus = barisDipilih.map(item => {
+                    if (item.isArsip && item.arsipKeyId) {
+                        return rekapArsipRef.child(item.arsipKeyId).remove();
+                    }
+                    if (!item.isArsip && !item.isGabungan && item.keyId) {
+                        return kasbonRef.child(item.keyId).remove();
+                    }
+                    return Promise.resolve();
+                });
+                return Promise.all(promisesHapus);
+            }).then(() => {
+                barisTerpilihUntukGabung.clear();
+                updateTombolGabung();
+                alert("✅ Baris berhasil digabungkan menjadi satu kesatuan!");
+            }).catch(err => {
+                alert("Gagal menggabungkan baris: " + err.message);
+            });
+        }
+
+        function pisahkanGabungan(gabunganKeyId) {
+            const itemGab = listRekapGabunganGlobal.find(g => g.gabunganKeyId === gabunganKeyId);
+            if (!itemGab) return;
+
+            if (!confirm("Pisahkan kembali baris gabungan ini menjadi baris satuan seperti semula?")) return;
+
+            const anggota = Array.isArray(itemGab.anggotaGabungan) ? itemGab.anggotaGabungan : [];
+            const promises = anggota.map(ang => rekapArsipRef.push(ang));
+
+            Promise.all(promises)
+                .then(() => rekapGabunganRef.child(gabunganKeyId).remove())
+                .then(() => alert("✅ Baris gabungan berhasil dipisahkan kembali."))
+                .catch(err => alert("Gagal memisahkan: " + err.message));
         }
 
         function lihatKtp(base64Image, namaPemohon, emailPemohon) {
@@ -820,7 +964,7 @@
 
             const daftarBulan = [];
             let tahun = 2026;
-            let bulanIdx = 10; // Mulai November 2026
+            let bulanIdx = 10;
 
             for (let i = 0; i < 14; i++) {
                 const val = `${tahun}-${String(bulanIdx + 1).padStart(2, '0')}`;
@@ -844,6 +988,8 @@
         }
 
         function gantiBulanRekap() {
+            barisTerpilihUntukGabung.clear();
+            updateTombolGabung();
             muatPajakTersimpan();
             renderRekapBulanan();
         }
@@ -894,15 +1040,20 @@
 
             const bulanDipilih = selectBulan.value;
             tbodyRinci.innerHTML = '';
+            window._mapBarisRekapSaatIni = {};
 
-            const semuaDataRekap = [...listKasbonGlobal, ...listRekapArsipGlobal];
+            const semuaDataRekap = [
+                ...listRekapGabunganGlobal,
+                ...listKasbonGlobal,
+                ...listRekapArsipGlobal
+            ];
 
             let totalPelangganValid = 0;
             let totalOmzet = 0;
             let totalProfit = 0;
             let adaData = false;
 
-            semuaDataRekap.forEach(item => {
+            semuaDataRekap.forEach((item, idx) => {
                 if (!isTransaksiValidRekap(item)) {
                     return;
                 }
@@ -914,6 +1065,9 @@
 
                 adaData = true;
                 totalPelangganValid++;
+
+                const rowUid = item.gabunganKeyId || item.arsipKeyId || item.keyId || ('row_' + idx);
+                window._mapBarisRekapSaatIni[rowUid] = item;
 
                 let nominal = getNominalPokokItem(item);
                 let feeAdminDasar = hitungFeeAdminItem(item, nominal);
@@ -929,7 +1083,9 @@
                     `<span class="text-emerald-400 font-bold">Lunas</span>` : 
                     `<span class="text-amber-400 font-bold">Belum Lunas</span>`;
 
-                if (item.isArsip) {
+                if (item.isGabungan) {
+                    statusRincianBadge += ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">Gabungan (${item.jumlahGabungan || 2}x)</span>`;
+                } else if (item.isArsip) {
                     statusRincianBadge += ` <span class="ml-1 px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 text-[9px] font-bold">Tersimpan</span>`;
                 }
 
@@ -938,29 +1094,51 @@
                     rincianProfitHtml += `<div class="text-[9px] text-rose-400 font-normal">Admin Rp ${feeAdminDasar.toLocaleString('id-ID')} + Denda ${infoDenda.hariTelat}hr (Rp ${infoDenda.nominalDenda.toLocaleString('id-ID')})</div>`;
                 }
 
-                let tombolHapusArsip = item.isArsip
-                    ? `<button onclick="hapusArsipRekap('${item.arsipKeyId}')" class="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-[10px] font-bold transition cursor-pointer" title="Hapus dari arsip rekap"><i class="fas fa-trash"></i></button>`
-                    : `<span class="text-[10px] text-slate-600 italic">Aktif</span>`;
+                let tombolAksiRekap = "";
+                if (item.isGabungan) {
+                    tombolAksiRekap = `
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="pisahkanGabungan('${item.gabunganKeyId}')" class="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-[10px] font-bold transition cursor-pointer" title="Pisahkan kembali baris gabungan">Pisah</button>
+                            <button onclick="rekapGabunganRef.child('${item.gabunganKeyId}').remove()" class="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-[10px] font-bold transition cursor-pointer" title="Hapus gabungan"><i class="fas fa-trash"></i></button>
+                        </div>
+                    `;
+                } else if (item.isArsip) {
+                    tombolAksiRekap = `
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="pulihkanKeTransaksiUtama('${item.arsipKeyId}')" class="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[10px] font-bold transition cursor-pointer" title="Pulihkan ke tabel transaksi di atas untuk ditandai Lunas"><i class="fas fa-undo"></i> Pulihkan</button>
+                            <button onclick="hapusArsipRekap('${item.arsipKeyId}')" class="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-[10px] font-bold transition cursor-pointer" title="Hapus dari arsip rekap"><i class="fas fa-trash"></i></button>
+                        </div>
+                    `;
+                } else {
+                    tombolAksiRekap = `<span class="text-[10px] text-slate-600 italic">Aktif</span>`;
+                }
+
+                const checkedAttr = barisTerpilihUntukGabung.has(rowUid) ? 'checked' : '';
+                const checkboxHtml = item.isGabungan
+                    ? `<span class="text-[10px] text-amber-400 font-bold">-</span>`
+                    : `<input type="checkbox" ${checkedAttr} onchange="togglePilihBarisGabung('${rowUid}')" class="w-3.5 h-3.5 accent-amber-500 cursor-pointer rounded">`;
 
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-900/50";
                 tr.innerHTML = `
+                    <td class="p-2.5 text-center">${checkboxHtml}</td>
                     <td class="p-2.5 text-slate-400 text-[11px]">${item.tanggal || '-'}</td>
                     <td class="p-2.5 font-bold text-white">${item.nama || '-'}</td>
                     <td class="p-2.5 font-mono text-emerald-400">${item.noHp || item.whatsapp || '-'}</td>
                     <td class="p-2.5 font-mono text-sky-400">Rp ${nominal.toLocaleString('id-ID')}</td>
                     <td class="p-2.5 font-mono text-amber-400 font-bold">${rincianProfitHtml}</td>
                     <td class="p-2.5">${statusRincianBadge}</td>
-                    <td class="p-2.5 text-center">${tombolHapusArsip}</td>
+                    <td class="p-2.5 text-center">${tombolAksiRekap}</td>
                 `;
                 tbodyRinci.appendChild(tr);
             });
 
             if (!adaData) {
-                tbodyRinci.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-500 italic text-xs">Belum ada transaksi di bulan ini (Rp 0).</td></tr>`;
+                tbodyRinci.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada transaksi di bulan ini (Rp 0).</td></tr>`;
             }
 
             totalProfitKotorSaatIni = totalProfit;
+            updateTombolGabung();
 
             document.getElementById('rekap-total-pelanggan').innerText = `${totalPelangganValid} Orang`;
             document.getElementById('rekap-total-omzet').innerText = `Rp ${totalOmzet.toLocaleString('id-ID')}`;
