@@ -176,14 +176,14 @@
             </div>
         </section>
 
-        <!-- DAFTAR MEMBER TETAP (TIDAK HILANG SETELAH DI-ACC, BISA +BONUS, BLOKIR, UNBLOCK & BERHENTI LANGGANAN) -->
+        <!-- DAFTAR MEMBER TETAP -->
         <section class="bg-slate-900 border border-amber-500/30 p-6 rounded-2xl shadow-xl space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-2">
                 <div>
                     <h2 class="text-base font-bold text-white flex items-center gap-2">
                         <i class="fas fa-users text-amber-400"></i> Daftar Data Member (Tetap Tersimpan)
                     </h2>
-                    <p class="text-[11px] text-slate-400">Data member tidak hilang setelah disetujui. Admin bisa kirim poin via <b>+Bonus</b>, <b>Blokir / Unblock</b>, <b>Stop Langganan</b> paksa, dan unduh gambar scan member.</p>
+                    <p class="text-[11px] text-slate-400">Data member tetap tampil di dashboard. Klik <b>Dipulihkan</b> pada status Berhenti Langganan maupun Hapus Permanen untuk mengaktifkan kembali langganan dan poinnya.</p>
                 </div>
                 <span id="badge-jumlah-member-aktif" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold w-fit">0 Member</span>
             </div>
@@ -426,7 +426,7 @@
             const badge = document.getElementById('badge-jumlah-member-aktif');
             if (!tbody) return;
 
-            const entries = Object.entries(daftarMemberGlobal).filter(([, m]) => m && (m.isMember === true || m.nama || m.whatsapp || m.requestStatus));
+            const entries = Object.entries(daftarMemberGlobal).filter(([, m]) => m && (m.isMember === true || m.nama || m.whatsapp || m.requestStatus || m.isDeletedPermanent === true));
             if (badge) badge.innerText = `${entries.length} Member`;
 
             if (entries.length === 0) {
@@ -436,12 +436,16 @@
 
             tbody.innerHTML = '';
             entries.forEach(([uid, m]) => {
-                const isBlocked = m.isBlocked === true;
-                const isActive = m.isMember === true && !isBlocked;
-                const isStopped = m.requestStatus === 'STOPPED' || (!m.isMember && m.requestStatus === 'STOPPED');
+                const isDeletedPermanent = m.isDeletedPermanent === true || m.requestStatus === 'DELETED_PERMANENT';
+                const isBlocked = !isDeletedPermanent && m.isBlocked === true;
+                const isActive = !isDeletedPermanent && !isBlocked && m.isMember === true;
+                const isStopped = !isDeletedPermanent && !isBlocked && !isActive && (m.requestStatus === 'STOPPED');
+                const bisaDipulihkan = isDeletedPermanent || isStopped;
 
                 let statusHtml = "";
-                if (isBlocked) {
+                if (isDeletedPermanent) {
+                    statusHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-400 border border-rose-500/40">TERHAPUS PERMANEN</span>`;
+                } else if (isBlocked) {
                     statusHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-400 border border-rose-500/40">DIBLOKIR</span>`;
                 } else if (isActive) {
                     statusHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">AKTIF</span>`;
@@ -450,6 +454,11 @@
                 } else {
                     statusHtml = `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-slate-700 text-slate-300 border border-slate-600">${m.requestStatus || 'NON-AKTIF'}</span>`;
                 }
+
+                const poinTampil = isDeletedPermanent ? 0 : Number(m.points || 0);
+                const subPoinHtml = isDeletedPermanent && typeof m.backupPoints === 'number'
+                    ? `<div class="text-[9px] text-slate-500">Cadangan: ${m.backupPoints} poin</div>`
+                    : '';
 
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-800/50 transition-colors";
@@ -463,7 +472,10 @@
                         <div class="font-mono text-emerald-400 font-bold">${m.whatsapp || '-'}</div>
                         <div class="text-[9px] text-slate-400 font-mono">${m.email || '-'}</div>
                     </td>
-                    <td class="p-3 font-mono font-black text-amber-400">${Number(m.points || 0)} Poin</td>
+                    <td class="p-3 font-mono font-black text-amber-400">
+                        <div>${poinTampil} Poin</div>
+                        ${subPoinHtml}
+                    </td>
                     <td class="p-3">${statusHtml}</td>
                     <td class="p-3 text-center">
                         <button type="button" onclick="bukaModalScanMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] transition cursor-pointer inline-flex items-center gap-1">
@@ -472,20 +484,29 @@
                     </td>
                     <td class="p-3 text-center">
                         <div class="flex items-center justify-center gap-1.5 flex-wrap">
-                            <button type="button" onclick="beriBonusPoinMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/30 font-bold text-[10px] transition cursor-pointer" title="Kirim poin bonus">
-                                <i class="fas fa-gift"></i> +Bonus
-                            </button>
-                            ${isBlocked
-                                ? `<button type="button" onclick="unblockMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[10px] transition cursor-pointer">
-                                    <i class="fas fa-unlock"></i> Unblock
-                                </button>`
-                                : `<button type="button" onclick="blokirMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-[10px] transition cursor-pointer">
-                                    <i class="fas fa-ban"></i> Blokir
-                                </button>`
-                            }
-                            <button type="button" onclick="berhentikanLanggananMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold text-[10px] transition cursor-pointer" title="Berhentikan langganan member secara paksa">
-                                <i class="fas fa-user-slash"></i> Stop Langganan
-                            </button>
+                            ${!bisaDipulihkan ? `
+                                <button type="button" onclick="beriBonusPoinMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/30 font-bold text-[10px] transition cursor-pointer" title="Kirim poin bonus">
+                                    <i class="fas fa-gift"></i> +Bonus
+                                </button>
+                                ${isBlocked
+                                    ? `<button type="button" onclick="unblockMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[10px] transition cursor-pointer">
+                                        <i class="fas fa-unlock"></i> Unblock
+                                    </button>`
+                                    : `<button type="button" onclick="blokirMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-[10px] transition cursor-pointer">
+                                        <i class="fas fa-ban"></i> Blokir
+                                    </button>`
+                                }
+                                <button type="button" onclick="berhentikanLanggananMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold text-[10px] transition cursor-pointer" title="Berhentikan langganan member secara paksa">
+                                    <i class="fas fa-user-slash"></i> Stop Langganan
+                                </button>
+                                <button type="button" onclick="hapusPermanenMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/50 font-bold text-[10px] transition cursor-pointer" title="Hapus permanen: data tetap di daftar, poin direset ke 0, harus daftar/aktifkan ulang">
+                                    <i class="fas fa-trash-alt"></i> Hapus Permanen
+                                </button>
+                            ` : `
+                                <button type="button" onclick="pulihkanMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px] transition cursor-pointer" title="Pulihkan langganan member">
+                                    <i class="fas fa-undo"></i> Dipulihkan
+                                </button>
+                            `}
                         </div>
                     </td>
                 `;
@@ -576,6 +597,48 @@
             alert(`⏹️ Langganan member "${m.nama || uid}" berhasil diberhentikan oleh Admin.`);
         }
 
+        async function hapusPermanenMember(uid) {
+            const m = daftarMemberGlobal[uid] || {};
+            if (!confirm(`Hapus permanen member "${m.nama || uid}"? Data tetap berada di daftar admin, poin direset ke 0, dan yang bersangkutan harus bikin/aktifkan ulang.`)) return;
+
+            const poinSaatIni = Number(m.points || 0);
+            const backupPoints = (typeof m.backupPoints === 'number' && poinSaatIni === 0) ? m.backupPoints : poinSaatIni;
+
+            await membersRef.child(uid).update({
+                isMember: false,
+                isBlocked: false,
+                isDeletedPermanent: true,
+                requestStatus: 'DELETED_PERMANENT',
+                backupPoints: backupPoints,
+                points: 0,
+                deletedPermanentAt: new Date().toISOString()
+            });
+
+            await memberRequestsRef.child(uid).remove().catch(() => {});
+            alert(`🗑️ Member "${m.nama || uid}" ditandai Hapus Permanen. Poin direset ke 0, data tetap tampil di daftar admin.`);
+        }
+
+        async function pulihkanMember(uid) {
+            const m = daftarMemberGlobal[uid] || {};
+            if (!confirm(`Pulihkan langganan member "${m.nama || uid}" kembali aktif?`)) return;
+
+            const wasDeletedPermanent = m.isDeletedPermanent === true || m.requestStatus === 'DELETED_PERMANENT';
+            const poinPulih = wasDeletedPermanent && typeof m.backupPoints === 'number'
+                ? Number(m.backupPoints)
+                : Number(m.points || 0);
+
+            await membersRef.child(uid).update({
+                isMember: true,
+                isBlocked: false,
+                isDeletedPermanent: false,
+                requestStatus: 'APPROVED',
+                points: poinPulih,
+                restoredAt: new Date().toISOString()
+            });
+
+            alert(`↩️ Langganan member "${m.nama || uid}" berhasil dipulihkan (Poin: ${poinPulih}).`);
+        }
+
         async function setujuiMember(uid) {
             if (!uid) return;
             try {
@@ -583,6 +646,9 @@
                 const reqData = reqSnap.val() || {};
                 const memSnap = await membersRef.child(uid).once('value');
                 const memLama = memSnap.val() || {};
+
+                const wasDeletedPermanent = memLama.isDeletedPermanent === true || memLama.requestStatus === 'DELETED_PERMANENT';
+                const poinAwal = wasDeletedPermanent ? 0 : Number(memLama.points || 0);
 
                 await membersRef.child(uid).set({
                     ...memLama,
@@ -595,8 +661,10 @@
                     whatsapp: reqData.whatsapp || memLama.whatsapp || '-',
                     isMember: true,
                     isBlocked: false,
+                    isDeletedPermanent: false,
                     requestStatus: 'APPROVED',
-                    points: Number(memLama.points || 0),
+                    points: poinAwal,
+                    backupPoints: wasDeletedPermanent ? 0 : memLama.backupPoints,
                     activatedAt: Date.now()
                 });
 
