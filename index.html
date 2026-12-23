@@ -10,6 +10,7 @@
     
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
 
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #0f172a; color: #f8fafc; }
@@ -39,12 +40,12 @@
         </div>
     </div>
 
-    <!-- MODAL POPUP LIHAT FOTO KTP -->
+    <!-- MODAL POPUP LIHAT FOTO KTP / BUKTI BAYAR -->
     <div id="modal-ktp" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
         <div class="bg-slate-900 border border-amber-500/30 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl relative">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                 <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
-                    <i class="fas fa-id-card"></i> Foto Identitas KTP / SIM Pembeli
+                    <i class="fas fa-id-card"></i> Foto Identitas / Bukti Pembayaran
                 </h3>
                 <button onclick="tutupModalKtp()" class="text-slate-400 hover:text-white text-lg"><i class="fas fa-times"></i></button>
             </div>
@@ -53,7 +54,7 @@
             </div>
             <div class="flex justify-between items-center text-xs text-slate-400">
                 <span id="modal-ktp-nama" class="font-bold text-white"></span>
-                <a id="modal-ktp-download" href="#" target="_blank" download="KTP.png" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition flex items-center gap-1.5">
+                <a id="modal-ktp-download" href="#" target="_blank" download="Berkas-PGM.png" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition flex items-center gap-1.5">
                     <i class="fas fa-download"></i> Unduh Foto
                 </a>
             </div>
@@ -82,7 +83,7 @@
                 </div>
                 <div>
                     <h1 class="font-extrabold text-lg text-white tracking-wide">Dashboard <span class="text-amber-400">Admin</span></h1>
-                    <p class="text-[10px] text-slate-400">Pusat Kendali Kasbon & Top Up PGM Express</p>
+                    <p class="text-[10px] text-slate-400">Pusat Kendali Kasbon, Member & Scan Poin PGM Express</p>
                 </div>
             </div>
             <button onclick="logoutAdmin()" class="px-4 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 text-xs font-bold transition-all flex items-center gap-2 cursor-pointer">
@@ -139,6 +140,60 @@
                     <i class="fas fa-rotate-right"></i> <span id="label-restart-bot">Restart Bot (Tanpa PM2)</span>
                 </button>
             </div>
+        </div>
+
+        <!-- PANEL PERSETUJUAN MEMBER (RP 2.000 / 2 MINGGU) & SCANNER BARCODE POIN -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- PERSETUJUAN MEMBER -->
+            <section class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fas fa-user-check text-amber-400"></i> Persetujuan Member (Rp 2.000 / 2 Minggu)
+                    </h2>
+                    <span id="badge-jumlah-req-member" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">0 Antrean</span>
+                </div>
+
+                <div id="daftar-request-member" class="space-y-3 max-h-80 overflow-y-auto no-scrollbar">
+                    <p class="text-xs text-slate-500 italic text-center py-6">Belum ada permintaan daftar/perpanjang member.</p>
+                </div>
+            </section>
+
+            <!-- SCANNER KAMERA BARCODE MEMBER (+POIN OTOMATIS) -->
+            <section class="bg-slate-900 border border-amber-500/30 p-6 rounded-2xl shadow-xl space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fas fa-qrcode text-emerald-400"></i> Scan Barcode Kartu Member (+Poin)
+                    </h2>
+                    <div class="flex items-center gap-1.5">
+                        <label for="input-poin-scan" class="text-[10px] text-slate-400 font-bold">Poin:</label>
+                        <input type="number" id="input-poin-scan" value="20" min="1" class="w-16 bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-amber-400 font-mono text-center">
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button type="button" id="btn-mulai-kamera" onclick="mulaiKameraBarcode()" class="flex-1 py-2.5 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition cursor-pointer flex items-center justify-center gap-1.5">
+                        <i class="fas fa-camera"></i> Buka Kamera Scan
+                    </button>
+                    <button type="button" id="btn-stop-kamera" onclick="hentikanKameraBarcode()" class="py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-xs transition cursor-pointer">
+                        <i class="fas fa-stop"></i> Stop
+                    </button>
+                </div>
+
+                <div id="qr-reader-box" class="w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800 min-h-[210px] flex items-center justify-center text-xs text-slate-500">
+                    Kamera belum aktif. Klik "Buka Kamera Scan" untuk mengarahkan ke barcode kartu member.
+                </div>
+
+                <div class="flex gap-2">
+                    <input type="text" id="input-kode-member-manual" placeholder="Atau ketik/paste kode: PGM-MEMBER:uid..." class="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-amber-500">
+                    <button type="button" onclick="prosesKodeBarcodeMember(document.getElementById('input-kode-member-manual').value)" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition cursor-pointer">
+                        Tambah Poin
+                    </button>
+                </div>
+
+                <div id="hasil-scan-member" class="hidden text-xs font-bold p-3 rounded-xl border"></div>
+            </section>
+
         </div>
 
         <!-- TABEL KELOLA TRANSAKSI -->
@@ -267,14 +322,20 @@
         const adminAccRef = database.ref('admin_ktp_acc');
         const botLiburRef = database.ref('bot_status/libur_dadakan');
         const botRestartRef = database.ref('bot_status/restart_request');
+        const membersRef = database.ref('members');
+        const memberRequestsRef = database.ref('member_requests');
 
         const PIN_ADMIN = "065147";
+        const MASA_AKTIF_HARI = 14; // 2 minggu
         let listKasbonGlobal = [];
         let listRekapArsipGlobal = [];
         let listRekapGabunganGlobal = [];
         let barisTerpilihUntukGabung = new Set();
         let totalProfitKotorSaatIni = 0;
         let isBotLiburDadakan = false;
+        let html5QrScanner = null;
+        let lastScannedCode = "";
+        let lastScannedTime = 0;
 
         window.onload = function() {
             if (sessionStorage.getItem('pgm_admin_authenticated') === 'true') {
@@ -299,6 +360,188 @@
             location.reload();
         }
 
+        // ==================== FITUR PERSETUJUAN MEMBER (RP 2.000 / 2 MINGGU) ====================
+        memberRequestsRef.on('value', (snap) => {
+            const val = snap.val() || {};
+            const container = document.getElementById('daftar-request-member');
+            const badge = document.getElementById('badge-jumlah-req-member');
+
+            const pendingList = Object.values(val).filter(r => r && r.status === 'PENDING');
+            badge.innerText = `${pendingList.length} Antrean`;
+
+            if (pendingList.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-500 italic text-center py-6">Tidak ada permintaan member yang menunggu ACC.</p>`;
+                return;
+            }
+
+            container.innerHTML = '';
+            pendingList.forEach((req) => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-xs";
+                div.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="font-bold text-white">${req.nama || 'Pelanggan'}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${req.email || '-'} • WA: ${req.whatsapp || '-'}</div>
+                            <div class="text-[10px] text-amber-400 font-bold mt-0.5">Biaya: Rp ${(Number(req.biaya || 2000)).toLocaleString('id-ID')} / 2 Minggu • ${req.tanggal || '-'}</div>
+                        </div>
+                        ${req.buktiBase64 ? `
+                            <button type="button" onclick="lihatKtp('${req.buktiBase64}', '${(req.nama || '').replace(/'/g, '')}', '${req.email || ''}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer shrink-0">
+                                <i class="fas fa-image"></i> Bukti Bayar
+                            </button>
+                        ` : `<span class="text-[10px] text-rose-400">Tanpa Bukti</span>`}
+                    </div>
+                    <div class="flex gap-2 pt-1">
+                        <button type="button" onclick="setujuiMember('${req.uid}')" class="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition cursor-pointer">
+                            <i class="fas fa-check mr-1"></i> Setujui Member (14 Hari)
+                        </button>
+                        <button type="button" onclick="tolakMember('${req.uid}')" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-[11px] transition cursor-pointer">
+                            Tolak
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+        });
+
+        async function setujuiMember(uid) {
+            if (!uid) return;
+            try {
+                const reqSnap = await memberRequestsRef.child(uid).once('value');
+                const reqData = reqSnap.val() || {};
+                const memSnap = await membersRef.child(uid).once('value');
+                const memLama = memSnap.val() || {};
+
+                const sekarang = Date.now();
+                const basisWaktu = (memLama.expiredAt && Number(memLama.expiredAt) > sekarang) ? Number(memLama.expiredAt) : sekarang;
+                const expiredBaru = basisWaktu + (MASA_AKTIF_HARI * 24 * 60 * 60 * 1000);
+
+                await membersRef.child(uid).set({
+                    ...memLama,
+                    uid: uid,
+                    nama: reqData.nama || memLama.nama || 'Member PGM Express',
+                    email: reqData.email || memLama.email || '-',
+                    whatsapp: reqData.whatsapp || memLama.whatsapp || '-',
+                    isMember: true,
+                    requestStatus: 'APPROVED',
+                    points: Number(memLama.points || 0),
+                    activatedAt: sekarang,
+                    expiredAt: expiredBaru
+                });
+
+                await memberRequestsRef.child(uid).update({
+                    status: 'APPROVED',
+                    approvedAt: new Date().toISOString()
+                });
+
+                alert(`✅ Member ${reqData.nama || uid} berhasil disetujui & aktif selama 2 minggu (14 hari)!`);
+            } catch (err) {
+                alert("Gagal menyetujui member: " + err.message);
+            }
+        }
+
+        async function tolakMember(uid) {
+            if (!uid || !confirm("Tolak permintaan member ini?")) return;
+            await memberRequestsRef.child(uid).update({ status: 'REJECTED' });
+            await membersRef.child(uid).update({ requestStatus: 'REJECTED', isMember: false });
+        }
+
+        // ==================== SCANNER BARCODE MEMBER (+POIN OTOMATIS) ====================
+        function tampilkanHasilScan(pesan, sukses = true) {
+            const box = document.getElementById('hasil-scan-member');
+            box.classList.remove('hidden');
+            box.innerText = pesan;
+            box.className = sukses
+                ? "text-xs font-bold p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300"
+                : "text-xs font-bold p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300";
+        }
+
+        function ekstrakUidDariBarcode(teks) {
+            const bersih = String(teks || "").trim();
+            if (!bersih) return "";
+            if (bersih.startsWith("PGM-MEMBER:")) {
+                return bersih.replace("PGM-MEMBER:", "").trim();
+            }
+            return bersih;
+        }
+
+        async function prosesKodeBarcodeMember(teksBarcode) {
+            const uid = ekstrakUidDariBarcode(teksBarcode);
+            const poinTambah = Math.max(1, parseInt(document.getElementById('input-poin-scan').value, 10) || 20);
+
+            if (!uid) {
+                tampilkanHasilScan("Kode barcode member tidak terbaca.", false);
+                return;
+            }
+
+            try {
+                const snap = await membersRef.child(uid).once('value');
+                const dataMember = snap.val();
+
+                if (!dataMember || dataMember.isMember !== true) {
+                    tampilkanHasilScan(`Akun member (${uid}) tidak ditemukan atau belum aktif.`, false);
+                    return;
+                }
+
+                if (dataMember.expiredAt && Number(dataMember.expiredAt) <= Date.now()) {
+                    tampilkanHasilScan(`Masa aktif member ${dataMember.nama || uid} sudah berakhir (perlu perpanjang Rp 2.000 / 2 minggu).`, false);
+                    return;
+                }
+
+                const poinLama = Number(dataMember.points || 0);
+                const poinBaru = poinLama + poinTambah;
+
+                await membersRef.child(uid).update({
+                    points: poinBaru,
+                    lastScanAt: new Date().toISOString()
+                });
+
+                tampilkanHasilScan(`✅ Berhasil! +${poinTambah} poin masuk ke akun ${dataMember.nama || uid} (Total poin sekarang: ${poinBaru} poin).`, true);
+                document.getElementById('input-kode-member-manual').value = "";
+            } catch (err) {
+                tampilkanHasilScan("Gagal menambah poin: " + err.message, false);
+            }
+        }
+
+        async function mulaiKameraBarcode() {
+            if (typeof Html5Qrcode === 'undefined') {
+                tampilkanHasilScan("Library kamera belum termuat. Gunakan input kode manual di bawah.", false);
+                return;
+            }
+
+            try {
+                if (!html5QrScanner) {
+                    html5QrScanner = new Html5Qrcode("qr-reader-box");
+                }
+                if (html5QrScanner.isScanning) return;
+
+                await html5QrScanner.start(
+                    { facingMode: "environment" },
+                    { fps: 10, qrbox: { width: 180, height: 180 } },
+                    (decodedText) => {
+                        const sekarang = Date.now();
+                        if (decodedText === lastScannedCode && (sekarang - lastScannedTime) < 2500) {
+                            return;
+                        }
+                        lastScannedCode = decodedText;
+                        lastScannedTime = sekarang;
+                        prosesKodeBarcodeMember(decodedText);
+                    },
+                    () => {}
+                );
+            } catch (err) {
+                tampilkanHasilScan("Kamera tidak bisa dibuka / izin ditolak: " + err.message, false);
+            }
+        }
+
+        async function hentikanKameraBarcode() {
+            if (html5QrScanner && html5QrScanner.isScanning) {
+                await html5QrScanner.stop();
+                document.getElementById('qr-reader-box').innerHTML = 'Kamera dihentikan.';
+            }
+        }
+
+        // ==================== KONTROL BOT WA ====================
         botLiburRef.on('value', (snapshot) => {
             isBotLiburDadakan = (snapshot.val() === true);
             updateTampilanSaklarBot();
@@ -543,50 +786,12 @@
             return { hariTelat: 0, nominalDenda: 0 };
         }
 
-        function generateTokenUnik() {
-            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-            let token = 'PGM-';
-            for (let i = 0; i < 4; i++) {
-                token += chars.charAt(Math.floor(Math.random() * chars.length));
-            }
-            return token;
-        }
-
         function setAccKtpOnly(keyId) {
             const itemTarget = listKasbonGlobal.find(item => item.keyId === keyId);
             if (itemTarget) {
                 database.ref('kasbon_list/' + keyId).update({ status: 'ACC', statusAcc: 'ACC', waAccSent: false });
                 adminAccRef.set({ isAcc: true, nama: itemTarget.nama || '', noHp: itemTarget.noHp || '', updatedAt: Date.now() });
                 alert(`✅ KTP untuk ${itemTarget.nama || 'Pembeli'} BERHASIL DI-ACC!`);
-            }
-        }
-
-        function kirimTokenWhatsApp(keyId) {
-            const itemTarget = listKasbonGlobal.find(item => item.keyId === keyId);
-            if (itemTarget) {
-                const tokenDiskonOtomatis = generateTokenUnik();
-                const targetWa = itemTarget.noHp || itemTarget.whatsapp || '';
-                
-                database.ref('tokens/' + tokenDiskonOtomatis).set({ 
-                    code: tokenDiskonOtomatis, 
-                    isUsed: false, 
-                    targetWa: targetWa, 
-                    createdAt: new Date().toISOString() 
-                });
-                
-                database.ref('kasbon_list/' + keyId).update({ tokenDiskon: tokenDiskonOtomatis });
-
-                if (targetWa) {
-                    let cleanWa = targetWa.replace(/^0/, '62');
-                    let pesanWa = `*HALO KAK ${itemTarget.nama || 'Pelanggan'}!* 🎉\n\n` +
-                                  `Anda mendapatkan *Token Diskon Loyalitas PGM Express* untuk potongan biaya admin kasbon sebesar Rp 5.000!\n\n` +
-                                  `🔑 *Kode Token Anda*: \`${tokenDiskonOtomatis}\`\n\n` +
-                                  `Masukkan token ini pada halaman formulir untuk memotong biaya admin kasbon Anda. Terima kasih telah berlangganan di PGM Express! 🚀`;
-                    
-                    window.open(`https://wa.me/${cleanWa}?text=${encodeURIComponent(pesanWa)}`, '_blank');
-                } else {
-                    alert(`🎉 Token Diskon [${tokenDiskonOtomatis}] berhasil dibuat!`);
-                }
             }
         }
 
@@ -640,7 +845,6 @@
                 });
         }
 
-        // PULIHKAN DATA DARI REKAP ARSIP KE TABEL TRANSAKSI UTAMA (AGAR BISA DIEDIT / DIKLIK LUNAS)
         function pulihkanKeTransaksiUtama(arsipKeyId) {
             const itemArsip = listRekapArsipGlobal.find(item => item.arsipKeyId === arsipKeyId);
             if (!itemArsip) return;
@@ -681,7 +885,6 @@
             }
         }
 
-        // GABUNGKAN ≥ 2 BARIS TERPILIH MENJADI SATU KESATUAN (NOMINAL, ADMIN, DAN DENDA DIHITUNG SEKALI)
         function togglePilihBarisGabung(rowUid) {
             if (barisTerpilihUntukGabung.has(rowUid)) {
                 barisTerpilihUntukGabung.delete(rowUid);
@@ -723,7 +926,6 @@
             const namaPertama = barisDipilih[0].nama || 'Pembeli';
             const waPertama = barisDipilih[0].noHp || barisDipilih[0].whatsapp || '-';
 
-            // Ambil tanggal pinjam paling awal agar hitungan denda gabungan konsisten sebagai satu kesatuan
             let tanggalPalingAwal = parseTanggalIndo(barisDipilih[0].tanggal || barisDipilih[0].tanggalPinjam);
 
             barisDipilih.forEach(item => {
@@ -810,7 +1012,7 @@
         }
 
         function lihatKtp(base64Image, namaPemohon, emailPemohon) {
-            if (!base64Image) return alert("Foto KTP tidak ditemukan.");
+            if (!base64Image) return alert("Foto tidak ditemukan.");
             document.getElementById('modal-ktp-img').src = base64Image;
             document.getElementById('modal-ktp-nama').innerText = `Pemohon: ${namaPemohon} (${emailPemohon})`;
             document.getElementById('modal-ktp-download').href = base64Image;
@@ -914,7 +1116,6 @@
                 if (isMenungguAcc) {
                     aksiButtons += `<button onclick="setAccKtpOnly('${item.keyId}')" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[11px] transition cursor-pointer flex items-center gap-1 shadow"><i class="fas fa-check-circle"></i> ACC</button>`;
                 }
-                aksiButtons += `<button onclick="kirimTokenWhatsApp('${item.keyId}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] transition cursor-pointer flex items-center gap-1"><i class="fab fa-whatsapp"></i> WA Token</button>`;
                 if (!isLunas && !isMenungguAcc) {
                     aksiButtons += `<button onclick="setLunas('${item.keyId}')" class="px-2.5 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-bold text-[11px] transition cursor-pointer">Lunas</button>`;
                 }
@@ -1028,7 +1229,7 @@
                 let adminDasar = 10000;
                 if (nominal >= 300000) adminDasar = 30000;
                 else if (nominal >= 250000) adminDasar = 20000;
-                return item.tokenDiskonUsed ? Math.max(0, adminDasar - 5000) : adminDasar;
+                return item.poinDipakai ? Math.max(0, adminDasar - 5000) : adminDasar;
             }
             return 3500;
         }
