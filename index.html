@@ -183,7 +183,7 @@
                     <h2 class="text-base font-bold text-white flex items-center gap-2">
                         <i class="fas fa-users text-amber-400"></i> Daftar Data Member (Tetap Tersimpan)
                     </h2>
-                    <p class="text-[11px] text-slate-400">Data member tetap tampil di dashboard. Klik <b>Dipulihkan</b> pada status Berhenti Langganan maupun Hapus Permanen untuk mengaktifkan kembali langganan dan poinnya.</p>
+                    <p class="text-[11px] text-slate-400"><b>Hapus Permanen</b> mereset poin jadi 0 dan tetap tampil di tabel (bisa klik <b>Dipulihkan</b>); <b>Hapus Permanen Banget</b> menghapus total baris dari data admin dan mulai poin 0 jika daftar lagi.</p>
                 </div>
                 <span id="badge-jumlah-member-aktif" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold w-fit">0 Member</span>
             </div>
@@ -499,7 +499,7 @@
                                 <button type="button" onclick="berhentikanLanggananMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500 text-amber-300 hover:text-slate-950 border border-amber-500/40 font-bold text-[10px] transition cursor-pointer" title="Berhentikan langganan member secara paksa">
                                     <i class="fas fa-user-slash"></i> Stop Langganan
                                 </button>
-                                <button type="button" onclick="hapusPermanenMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/50 font-bold text-[10px] transition cursor-pointer" title="Hapus permanen: data tetap di daftar, poin direset ke 0, harus daftar/aktifkan ulang">
+                                <button type="button" onclick="hapusPermanenMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-rose-600/30 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/50 font-bold text-[10px] transition cursor-pointer" title="Hapus permanen: poin direset ke 0 dan tetap tampil di daftar admin">
                                     <i class="fas fa-trash-alt"></i> Hapus Permanen
                                 </button>
                             ` : `
@@ -507,6 +507,9 @@
                                     <i class="fas fa-undo"></i> Dipulihkan
                                 </button>
                             `}
+                            <button type="button" onclick="hapusPermanenBangetMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-rose-900/60 hover:bg-rose-600 text-rose-200 hover:text-white border border-rose-500/60 font-black text-[10px] transition cursor-pointer" title="Hapus permanen banget: hilang dari data admin dan mulai dari 0 poin jika daftar lagi">
+                                <i class="fas fa-fire"></i> Hapus Permanen Banget
+                            </button>
                         </div>
                     </td>
                 `;
@@ -599,7 +602,7 @@
 
         async function hapusPermanenMember(uid) {
             const m = daftarMemberGlobal[uid] || {};
-            if (!confirm(`Hapus permanen member "${m.nama || uid}"? Data tetap berada di daftar admin, poin direset ke 0, dan yang bersangkutan harus bikin/aktifkan ulang.`)) return;
+            if (!confirm(`Hapus permanen member "${m.nama || uid}"? Data tetap berada di daftar admin, poin direset ke 0, dan bisa dipulihkan.`)) return;
 
             const poinSaatIni = Number(m.points || 0);
             const backupPoints = (typeof m.backupPoints === 'number' && poinSaatIni === 0) ? m.backupPoints : poinSaatIni;
@@ -616,6 +619,17 @@
 
             await memberRequestsRef.child(uid).remove().catch(() => {});
             alert(`🗑️ Member "${m.nama || uid}" ditandai Hapus Permanen. Poin direset ke 0, data tetap tampil di daftar admin.`);
+        }
+
+        async function hapusPermanenBangetMember(uid) {
+            const m = daftarMemberGlobal[uid] || {};
+            if (!confirm(`HAPUS PERMANEN BANGET member "${m.nama || uid}"? Data akan hilang dari daftar admin, dan jika daftar/aktifkan lagi poinnya mulai dari 0.`)) return;
+
+            await Promise.all([
+                membersRef.child(uid).remove(),
+                memberRequestsRef.child(uid).remove().catch(() => {})
+            ]);
+            alert(`🔥 Member "${m.nama || uid}" dihapus permanen banget dan hilang dari data admin.`);
         }
 
         async function pulihkanMember(uid) {
