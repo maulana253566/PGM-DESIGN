@@ -10,6 +10,7 @@
     
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode"></script>
 
     <style>
@@ -58,6 +59,26 @@
                     <i class="fas fa-download"></i> Unduh Foto
                 </a>
             </div>
+        </div>
+    </div>
+
+    <!-- MODAL POPUP GAMBAR SCAN MEMBER -->
+    <div id="modal-scan-member" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+        <div class="bg-slate-900 border border-amber-500/30 rounded-2xl max-w-sm w-full p-6 space-y-4 shadow-2xl text-center">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
+                    <i class="fas fa-qrcode"></i> Gambar Scan Member
+                </h3>
+                <button onclick="tutupModalScanMember()" class="text-slate-400 hover:text-white text-lg"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="modal-scan-nama" class="text-xs font-bold text-white"></div>
+            <div class="bg-white p-4 rounded-2xl mx-auto w-fit shadow-lg">
+                <div id="modal-qr-member-box" class="flex justify-center"></div>
+            </div>
+            <div id="modal-scan-kode" class="text-[10px] font-mono text-slate-400 break-all"></div>
+            <button type="button" onclick="unduhQrDariModalAdmin()" class="w-full py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition cursor-pointer flex items-center justify-center gap-2">
+                <i class="fas fa-download"></i> Unduh Gambar Scan Member
+            </button>
         </div>
     </div>
 
@@ -142,28 +163,28 @@
             </div>
         </div>
 
-        <!-- PANEL PERSETUJUAN MEMBER (RP 2.000 / 2 MINGGU) & SCANNER BARCODE POIN -->
+        <!-- PANEL PERSETUJUAN MEMBER & SCANNER BARCODE POIN -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
             <!-- PERSETUJUAN MEMBER -->
             <section class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h2 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-user-check text-amber-400"></i> Persetujuan Member (Rp 2.000 / 2 Minggu)
+                        <i class="fas fa-user-check text-amber-400"></i> Persetujuan Member (Rp 2.000)
                     </h2>
                     <span id="badge-jumlah-req-member" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 text-[10px] font-bold">0 Antrean</span>
                 </div>
 
                 <div id="daftar-request-member" class="space-y-3 max-h-80 overflow-y-auto no-scrollbar">
-                    <p class="text-xs text-slate-500 italic text-center py-6">Belum ada permintaan daftar/perpanjang member.</p>
+                    <p class="text-xs text-slate-500 italic text-center py-6">Belum ada permintaan daftar member.</p>
                 </div>
             </section>
 
-            <!-- SCANNER KAMERA BARCODE MEMBER (+POIN OTOMATIS) -->
+            <!-- SCANNER KAMERA BARCODE MEMBER (+POIN / BONUS) -->
             <section class="bg-slate-900 border border-amber-500/30 p-6 rounded-2xl shadow-xl space-y-4">
                 <div class="flex items-center justify-between border-b border-slate-800 pb-3">
                     <h2 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-qrcode text-emerald-400"></i> Scan Barcode Kartu Member (+Poin)
+                        <i class="fas fa-qrcode text-emerald-400"></i> Scan Barcode Member (+Poin / Bonus)
                     </h2>
                     <div class="flex items-center gap-1.5">
                         <label for="input-poin-scan" class="text-[10px] text-slate-400 font-bold">Poin:</label>
@@ -181,7 +202,7 @@
                 </div>
 
                 <div id="qr-reader-box" class="w-full rounded-xl overflow-hidden bg-slate-950 border border-slate-800 min-h-[210px] flex items-center justify-center text-xs text-slate-500">
-                    Kamera belum aktif. Klik "Buka Kamera Scan" untuk mengarahkan ke barcode kartu member.
+                    Kamera belum aktif. Klik "Buka Kamera Scan" untuk mengarahkan ke gambar scan member.
                 </div>
 
                 <div class="flex gap-2">
@@ -195,6 +216,40 @@
             </section>
 
         </div>
+
+        <!-- DAFTAR MEMBER TETAP (TIDAK HILANG SETELAH DI-ACC, BISA BLOKIR, TAMBAH BONUS & LIHAT SCAN) -->
+        <section class="bg-slate-900 border border-amber-500/30 p-6 rounded-2xl shadow-xl space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-800 pb-3 gap-2">
+                <div>
+                    <h2 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fas fa-users text-amber-400"></i> Daftar Data Member (Tetap Tersimpan)
+                    </h2>
+                    <p class="text-[11px] text-slate-400">Data member tidak hilang setelah disetujui. Admin bisa memblokir kapan saja, memberi poin bonus, dan mengunduh gambar scan member.</p>
+                </div>
+                <span id="badge-jumlah-member-aktif" class="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold w-fit">0 Member</span>
+            </div>
+
+            <div class="overflow-x-auto no-scrollbar">
+                <table class="w-full text-left text-xs text-slate-300">
+                    <thead class="bg-slate-800 text-slate-200 uppercase text-[10px] font-bold tracking-wider">
+                        <tr>
+                            <th class="p-3">Nama & Kelamin / Umur</th>
+                            <th class="p-3">Alamat</th>
+                            <th class="p-3">No. WA & Email</th>
+                            <th class="p-3">Poin</th>
+                            <th class="p-3">Status</th>
+                            <th class="p-3 text-center">Gambar Scan</th>
+                            <th class="p-3 text-center">Bonus & Blokir</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabel-daftar-member" class="divide-y divide-slate-800">
+                        <tr>
+                            <td colspan="7" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data member.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
 
         <!-- TABEL KELOLA TRANSAKSI -->
         <section class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6">
@@ -326,10 +381,10 @@
         const memberRequestsRef = database.ref('member_requests');
 
         const PIN_ADMIN = "065147";
-        const MASA_AKTIF_HARI = 14; // 2 minggu
         let listKasbonGlobal = [];
         let listRekapArsipGlobal = [];
         let listRekapGabunganGlobal = [];
+        let daftarMemberGlobal = {};
         let barisTerpilihUntukGabung = new Set();
         let totalProfitKotorSaatIni = 0;
         let isBotLiburDadakan = false;
@@ -360,7 +415,7 @@
             location.reload();
         }
 
-        // ==================== FITUR PERSETUJUAN MEMBER (RP 2.000 / 2 MINGGU) ====================
+        // ==================== PERSETUJUAN & DAFTAR MEMBER TETAP ====================
         memberRequestsRef.on('value', (snap) => {
             const val = snap.val() || {};
             const container = document.getElementById('daftar-request-member');
@@ -381,9 +436,10 @@
                 div.innerHTML = `
                     <div class="flex items-start justify-between gap-2">
                         <div>
-                            <div class="font-bold text-white">${req.nama || 'Pelanggan'}</div>
-                            <div class="text-[10px] text-slate-400 font-mono">${req.email || '-'} • WA: ${req.whatsapp || '-'}</div>
-                            <div class="text-[10px] text-amber-400 font-bold mt-0.5">Biaya: Rp ${(Number(req.biaya || 2000)).toLocaleString('id-ID')} / 2 Minggu • ${req.tanggal || '-'}</div>
+                            <div class="font-bold text-white">${req.nama || 'Pelanggan'} <span class="text-amber-400 font-normal">(${req.kelamin || '-'}, ${req.umur || '-'} th)</span></div>
+                            <div class="text-[10px] text-slate-300 mt-0.5"><i class="fas fa-map-marker-alt text-sky-400 mr-1"></i>${req.alamat || '-'}</div>
+                            <div class="text-[10px] text-slate-400 font-mono mt-0.5">${req.email || '-'} • WA: ${req.whatsapp || '-'}</div>
+                            <div class="text-[10px] text-amber-400 font-bold mt-0.5">Biaya: Rp ${(Number(req.biaya || 2000)).toLocaleString('id-ID')} • ${req.tanggal || '-'}</div>
                         </div>
                         ${req.buktiBase64 ? `
                             <button type="button" onclick="lihatKtp('${req.buktiBase64}', '${(req.nama || '').replace(/'/g, '')}', '${req.email || ''}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer shrink-0">
@@ -393,7 +449,7 @@
                     </div>
                     <div class="flex gap-2 pt-1">
                         <button type="button" onclick="setujuiMember('${req.uid}')" class="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition cursor-pointer">
-                            <i class="fas fa-check mr-1"></i> Setujui Member (14 Hari)
+                            <i class="fas fa-check mr-1"></i> Setujui Member
                         </button>
                         <button type="button" onclick="tolakMember('${req.uid}')" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-[11px] transition cursor-pointer">
                             Tolak
@@ -404,6 +460,131 @@
             });
         });
 
+        membersRef.on('value', (snap) => {
+            daftarMemberGlobal = snap.val() || {};
+            renderTabelMemberTetap();
+        });
+
+        function renderTabelMemberTetap() {
+            const tbody = document.getElementById('tabel-daftar-member');
+            const badge = document.getElementById('badge-jumlah-member-aktif');
+            if (!tbody) return;
+
+            const entries = Object.entries(daftarMemberGlobal).filter(([, m]) => m && (m.isMember === true || m.nama || m.whatsapp));
+            if (badge) badge.innerText = `${entries.length} Member`;
+
+            if (entries.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data member tersimpan.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = '';
+            entries.forEach(([uid, m]) => {
+                const isBlocked = m.isBlocked === true;
+                const isActive = m.isMember === true && !isBlocked;
+
+                const statusHtml = isBlocked
+                    ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-500/20 text-rose-400 border border-rose-500/40">DIBLOKIR</span>`
+                    : (isActive
+                        ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">AKTIF</span>`
+                        : `<span class="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-500/20 text-amber-300 border border-amber-500/30">${m.requestStatus || 'NON-AKTIF'}</span>`);
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-800/50 transition-colors";
+                tr.innerHTML = `
+                    <td class="p-3">
+                        <div class="font-bold text-white">${m.nama || 'Pelanggan'}</div>
+                        <div class="text-[10px] text-slate-400">${m.kelamin || '-'} • ${m.umur ? m.umur + ' tahun' : '-'}</div>
+                    </td>
+                    <td class="p-3 text-[11px] text-slate-300 max-w-[180px]">${m.alamat || '-'}</td>
+                    <td class="p-3">
+                        <div class="font-mono text-emerald-400 font-bold">${m.whatsapp || '-'}</div>
+                        <div class="text-[9px] text-slate-400 font-mono">${m.email || '-'}</div>
+                    </td>
+                    <td class="p-3 font-mono font-black text-amber-400">${Number(m.points || 0)} Poin</td>
+                    <td class="p-3">${statusHtml}</td>
+                    <td class="p-3 text-center">
+                        <button type="button" onclick="bukaModalScanMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-[10px] transition cursor-pointer inline-flex items-center gap-1">
+                            <i class="fas fa-qrcode"></i> Scan / Unduh
+                        </button>
+                    </td>
+                    <td class="p-3 text-center">
+                        <div class="flex items-center justify-center gap-1.5 flex-wrap">
+                            <button type="button" onclick="beriBonusPoinMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 border border-emerald-500/30 font-bold text-[10px] transition cursor-pointer" title="Tambah poin bonus">
+                                <i class="fas fa-gift"></i> +Bonus
+                            </button>
+                            <button type="button" onclick="toggleBlokirMember('${uid}', ${!isBlocked})" class="px-2.5 py-1 rounded-lg ${isBlocked ? 'bg-sky-500 hover:bg-sky-400 text-slate-950' : 'bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30'} font-bold text-[10px] transition cursor-pointer">
+                                <i class="fas ${isBlocked ? 'fa-unlock' : 'fa-ban'}"></i> ${isBlocked ? 'Buka Blokir' : 'Blokir'}
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function bukaModalScanMember(uid) {
+            const m = daftarMemberGlobal[uid] || {};
+            const payload = `PGM-MEMBER:${uid}`;
+            document.getElementById('modal-scan-nama').innerText = `${m.nama || 'Member'} (${m.whatsapp || uid})`;
+            document.getElementById('modal-scan-kode').innerText = payload;
+            const box = document.getElementById('modal-qr-member-box');
+            box.innerHTML = "";
+            new QRCode(box, {
+                text: payload,
+                width: 176,
+                height: 176,
+                correctLevel: QRCode.CorrectLevel.M
+            });
+            document.getElementById('modal-scan-member').classList.remove('hidden');
+        }
+
+        function tutupModalScanMember() {
+            document.getElementById('modal-scan-member').classList.add('hidden');
+        }
+
+        function unduhQrDariModalAdmin() {
+            const box = document.getElementById('modal-qr-member-box');
+            const canvas = box.querySelector('canvas');
+            const img = box.querySelector('img');
+            const dataUrl = canvas ? canvas.toDataURL("image/png") : (img ? img.src : "");
+            if (!dataUrl) return alert("Gambar scan belum siap.");
+            const namaFile = document.getElementById('modal-scan-nama').innerText.replace(/\s+/g, '-') || 'Member';
+            const link = document.createElement('a');
+            link.href = dataUrl;
+            link.download = `Scan-Member-${namaFile}.png`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        async function beriBonusPoinMember(uid) {
+            const m = daftarMemberGlobal[uid];
+            if (!m) return;
+            const input = prompt(`Masukkan jumlah poin bonus untuk ${m.nama || uid}:`, "20");
+            if (input === null) return;
+            const bonus = parseInt(input, 10);
+            if (isNaN(bonus) || bonus <= 0) return alert("Masukkan angka bonus poin yang lebih besar dari 0.");
+
+            const poinBaru = Number(m.points || 0) + bonus;
+            await membersRef.child(uid).update({
+                points: poinBaru,
+                lastBonusAt: new Date().toISOString()
+            });
+            alert(`✅ Bonus +${bonus} poin berhasil diberikan ke ${m.nama || uid} (Total: ${poinBaru} poin).`);
+        }
+
+        async function toggleBlokirMember(uid, blokirBaru) {
+            const m = daftarMemberGlobal[uid] || {};
+            const aksiTeks = blokirBaru ? "BLOKIR" : "BUKA BLOKIR";
+            if (!confirm(`${aksiTeks} member "${m.nama || uid}"?`)) return;
+
+            await membersRef.child(uid).update({
+                isBlocked: blokirBaru,
+                blockedAt: blokirBaru ? new Date().toISOString() : null
+            });
+        }
+
         async function setujuiMember(uid) {
             if (!uid) return;
             try {
@@ -412,21 +593,20 @@
                 const memSnap = await membersRef.child(uid).once('value');
                 const memLama = memSnap.val() || {};
 
-                const sekarang = Date.now();
-                const basisWaktu = (memLama.expiredAt && Number(memLama.expiredAt) > sekarang) ? Number(memLama.expiredAt) : sekarang;
-                const expiredBaru = basisWaktu + (MASA_AKTIF_HARI * 24 * 60 * 60 * 1000);
-
                 await membersRef.child(uid).set({
                     ...memLama,
                     uid: uid,
                     nama: reqData.nama || memLama.nama || 'Member PGM Express',
+                    alamat: reqData.alamat || memLama.alamat || '-',
+                    umur: reqData.umur || memLama.umur || '-',
+                    kelamin: reqData.kelamin || memLama.kelamin || '-',
                     email: reqData.email || memLama.email || '-',
                     whatsapp: reqData.whatsapp || memLama.whatsapp || '-',
                     isMember: true,
+                    isBlocked: false,
                     requestStatus: 'APPROVED',
                     points: Number(memLama.points || 0),
-                    activatedAt: sekarang,
-                    expiredAt: expiredBaru
+                    activatedAt: Date.now()
                 });
 
                 await memberRequestsRef.child(uid).update({
@@ -434,7 +614,7 @@
                     approvedAt: new Date().toISOString()
                 });
 
-                alert(`✅ Member ${reqData.nama || uid} berhasil disetujui & aktif selama 2 minggu (14 hari)!`);
+                alert(`✅ Member ${reqData.nama || uid} berhasil disetujui! Data tetap tampil di Daftar Data Member.`);
             } catch (err) {
                 alert("Gagal menyetujui member: " + err.message);
             }
@@ -446,7 +626,7 @@
             await membersRef.child(uid).update({ requestStatus: 'REJECTED', isMember: false });
         }
 
-        // ==================== SCANNER BARCODE MEMBER (+POIN OTOMATIS) ====================
+        // ==================== SCANNER BARCODE MEMBER (+POIN / BONUS) ====================
         function tampilkanHasilScan(pesan, sukses = true) {
             const box = document.getElementById('hasil-scan-member');
             box.classList.remove('hidden');
@@ -483,8 +663,8 @@
                     return;
                 }
 
-                if (dataMember.expiredAt && Number(dataMember.expiredAt) <= Date.now()) {
-                    tampilkanHasilScan(`Masa aktif member ${dataMember.nama || uid} sudah berakhir (perlu perpanjang Rp 2.000 / 2 minggu).`, false);
+                if (dataMember.isBlocked === true) {
+                    tampilkanHasilScan(`Akun member ${dataMember.nama || uid} sedang DIBLOKIR.`, false);
                     return;
                 }
 
