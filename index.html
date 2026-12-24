@@ -372,12 +372,17 @@
         }
 
         // ==================== PERSETUJUAN & DAFTAR MEMBER TETAP ====================
+        // PERBAIKAN: Gunakan Object.entries(val) agar key node Firebase menjadi fallback uid,
+        // dan gunakan addEventListener agar aman dari karakter khusus atau tanda kutip.
         memberRequestsRef.on('value', (snap) => {
             const val = snap.val() || {};
             const container = document.getElementById('daftar-request-member');
             const badge = document.getElementById('badge-jumlah-req-member');
 
-            const pendingList = Object.values(val).filter(r => r && r.status === 'PENDING');
+            const pendingList = Object.entries(val)
+                .map(([key, r]) => ({ ...r, uid: (r && r.uid) ? r.uid : key }))
+                .filter(r => r && r.status === 'PENDING');
+
             badge.innerText = `${pendingList.length} Antrean`;
 
             if (pendingList.length === 0) {
@@ -398,20 +403,28 @@
                             <div class="text-[10px] text-amber-400 font-bold mt-0.5">Biaya: Rp ${(Number(req.biaya || 2000)).toLocaleString('id-ID')} • ${req.tanggal || '-'}</div>
                         </div>
                         ${req.buktiBase64 ? `
-                            <button type="button" onclick="lihatKtp('${req.buktiBase64}', '${(req.nama || '').replace(/'/g, '')}', '${req.email || ''}')" class="px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer shrink-0">
+                            <button type="button" class="btn-lihat-bukti px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer shrink-0">
                                 <i class="fas fa-image"></i> Bukti Bayar
                             </button>
                         ` : `<span class="text-[10px] text-rose-400">Tanpa Bukti</span>`}
                     </div>
                     <div class="flex gap-2 pt-1">
-                        <button type="button" onclick="setujuiMember('${req.uid}')" class="flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition cursor-pointer">
+                        <button type="button" class="btn-setujui-member flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition cursor-pointer">
                             <i class="fas fa-check mr-1"></i> Setujui Member
                         </button>
-                        <button type="button" onclick="tolakMember('${req.uid}')" class="px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-[11px] transition cursor-pointer">
+                        <button type="button" class="btn-tolak-member px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/30 font-bold text-[11px] transition cursor-pointer">
                             Tolak
                         </button>
                     </div>
                 `;
+
+                const btnBukti = div.querySelector('.btn-lihat-bukti');
+                if (btnBukti && req.buktiBase64) {
+                    btnBukti.addEventListener('click', () => lihatKtp(req.buktiBase64, req.nama || '', req.email || ''));
+                }
+                div.querySelector('.btn-setujui-member').addEventListener('click', () => setujuiMember(req.uid));
+                div.querySelector('.btn-tolak-member').addEventListener('click', () => tolakMember(req.uid));
+
                 container.appendChild(div);
             });
         });
@@ -678,7 +691,7 @@
                     isDeletedPermanent: false,
                     requestStatus: 'APPROVED',
                     points: poinAwal,
-                    backupPoints: wasDeletedPermanent ? 0 : memLama.backupPoints,
+                    backupPoints: wasDeletedPermanent ? 0 : (memLama.backupPoints ?? 0),
                     activatedAt: Date.now()
                 });
 
