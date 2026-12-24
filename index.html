@@ -253,7 +253,7 @@
                     <h2 class="text-xl font-bold text-white flex items-center gap-2">
                         <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Rinci Per Baris (Bulanan)
                     </h2>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 otomatis tambah Rp 5.000 per hari. Centang ≥ 2 baris lalu klik <b>Gabung</b> agar denda dihitung satu kesatuan.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 otomatis tambah Rp 5.000 per hari. Saat status <b>LUNAS</b>, denda & biaya admin otomatis berhenti/terkunci. Centang ≥ 2 baris lalu klik <b>Gabung</b> agar denda dihitung satu kesatuan.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="btn-gabung-baris" onclick="gabungkanBarisTerpilih()" disabled class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-black transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-500 hover:text-slate-950 cursor-pointer">
@@ -372,8 +372,6 @@
         }
 
         // ==================== PERSETUJUAN & DAFTAR MEMBER TETAP ====================
-        // PERBAIKAN: Gunakan Object.entries(val) agar key node Firebase menjadi fallback uid,
-        // dan gunakan addEventListener agar aman dari karakter khusus atau tanda kutip.
         memberRequestsRef.on('value', (snap) => {
             const val = snap.val() || {};
             const container = document.getElementById('daftar-request-member');
@@ -667,7 +665,7 @@
         }
 
         async function setujuiMember(uid) {
-            if (!uid) return;
+            if (!uid) return alert("UID member tidak ditemukan.");
             try {
                 const reqSnap = await memberRequestsRef.child(uid).once('value');
                 const reqData = reqSnap.val() || {};
@@ -691,7 +689,7 @@
                     isDeletedPermanent: false,
                     requestStatus: 'APPROVED',
                     points: poinAwal,
-                    backupPoints: wasDeletedPermanent ? 0 : (memLama.backupPoints ?? 0),
+                    backupPoints: wasDeletedPermanent ? 0 : memLama.backupPoints,
                     activatedAt: Date.now()
                 });
 
@@ -913,6 +911,10 @@
             return nominal;
         }
 
+        function isStatusLunas(item) {
+            return item && (item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)' || item.status === 'LUNAS (ARSIP)');
+        }
+
         function hitungDendaKeterlambatan(item) {
             if (item.jenis !== 'KASBON') {
                 return { hariTelat: 0, nominalDenda: 0 };
@@ -923,6 +925,11 @@
                     hariTelat: Math.floor(item.dendaTerkunci / 5000),
                     nominalDenda: item.dendaTerkunci
                 };
+            }
+
+            const sudahLunas = isStatusLunas(item);
+            if (sudahLunas && !item.tanggalLunas) {
+                return { hariTelat: 0, nominalDenda: 0 };
             }
 
             let tglPinjam = parseTanggalIndo(item.tanggal || item.tanggalPinjam);
@@ -936,9 +943,10 @@
             }
 
             let tglPembanding = new Date();
-            if ((item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)') && item.tanggalLunas) {
+            if (sudahLunas && item.tanggalLunas) {
                 const parsedLunas = parseTanggalIndo(item.tanggalLunas);
-                if (parsedLunas) tglPembanding = parsedLunas;
+                if (!parsedLunas) return { hariTelat: 0, nominalDenda: 0 };
+                tglPembanding = parsedLunas;
             }
 
             const pinjamMidnight = new Date(tglPinjam.getFullYear(), tglPinjam.getMonth(), tglPinjam.getDate());
@@ -969,13 +977,16 @@
         function setLunas(keyId) {
             const itemTarget = listKasbonGlobal.find(item => item.keyId === keyId);
             const infoDenda = itemTarget ? hitungDendaKeterlambatan(itemTarget) : { nominalDenda: 0 };
+            const nominalPokok = itemTarget ? getNominalPokokItem(itemTarget) : 0;
+            const biayaAdminTerkunci = itemTarget ? hitungFeeAdminItem(itemTarget, nominalPokok) : 0;
             const now = new Date();
             const tglLunasStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
 
             database.ref('kasbon_list/' + keyId).update({
                 status: 'LUNAS',
                 tanggalLunas: tglLunasStr,
-                dendaTerkunci: infoDenda.nominalDenda
+                dendaTerkunci: infoDenda.nominalDenda,
+                biayaAdminTerkunci: biayaAdminTerkunci
             });
         }
 
@@ -995,11 +1006,13 @@
             }
 
             const infoDenda = hitungDendaKeterlambatan(itemTarget);
+            const nominalPokok = getNominalPokokItem(itemTarget);
             const dataUntukArsip = { ...itemTarget };
             delete dataUntukArsip.keyId;
             delete dataUntukArsip.fotoKtpBase64;
 
             dataUntukArsip.dendaTerkunci = infoDenda.nominalDenda;
+            dataUntukArsip.biayaAdminTerkunci = hitungFeeAdminItem(itemTarget, nominalPokok);
             dataUntukArsip.bulanRekap = getKodeBulanDariItem(itemTarget);
             dataUntukArsip.diarsipkanPada = new Date().toISOString();
             if (!dataUntukArsip.status || dataUntukArsip.status === 'MENUNGGU ACC KTP' || dataUntukArsip.status === 'PENDING') {
@@ -1029,6 +1042,7 @@
             delete dataDipulihkan.isArsip;
             delete dataDipulihkan.diarsipkanPada;
             delete dataDipulihkan.dendaTerkunci;
+            delete dataDipulihkan.biayaAdminTerkunci;
 
             if (dataDipulihkan.status === 'LUNAS (ARSIP)') {
                 dataDipulihkan.status = 'BELUM LUNAS';
@@ -1106,8 +1120,7 @@
                 totalAdmin += adm;
                 totalDasar += Number(item.total || (nom + adm));
 
-                const lunas = item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)' || item.status === 'LUNAS (ARSIP)';
-                if (!lunas) adaBelumLunas = true;
+                if (!isStatusLunas(item)) adaBelumLunas = true;
 
                 const tglItem = parseTanggalIndo(item.tanggal || item.tanggalPinjam);
                 if (tglItem && (!tanggalPalingAwal || tglItem < tanggalPalingAwal)) {
@@ -1140,6 +1153,7 @@
                 bulanRekap: bulanPatokan,
                 nominal: totalNominal,
                 biayaAdmin: totalAdmin,
+                biayaAdminTerkunci: totalAdmin,
                 total: totalDasar > 0 ? totalDasar : totalGabunganSemua,
                 status: adaBelumLunas ? 'BELUM LUNAS' : 'LUNAS',
                 jumlahGabungan: barisDipilih.length,
@@ -1246,7 +1260,7 @@
                 const tr = document.createElement('tr');
                 tr.className = "hover:bg-slate-800/50 transition-colors";
 
-                const isLunas = item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)';
+                const isLunas = isStatusLunas(item);
                 const isAcc = item.status === 'ACC' || item.statusAcc === 'ACC';
                 const isMenungguAcc = item.status === 'MENUNGGU ACC KTP' || item.status === 'PENDING';
 
@@ -1393,6 +1407,9 @@
         }
 
         function hitungFeeAdminItem(item, nominal) {
+            if (typeof item.biayaAdminTerkunci === 'number') {
+                return item.biayaAdminTerkunci;
+            }
             if (typeof item.biayaAdmin === 'number' && item.biayaAdmin > 0) {
                 return item.biayaAdmin;
             }
@@ -1450,7 +1467,7 @@
                 totalOmzet += totalTrans;
                 totalProfit += totalKeuntunganItem;
 
-                const isLunas = item.status === 'LUNAS' || item.status === 'LUNAS (DIRECT)' || item.status === 'LUNAS (ARSIP)';
+                const isLunas = isStatusLunas(item);
                 let statusRincianBadge = isLunas ? 
                     `<span class="text-emerald-400 font-bold">Lunas</span>` : 
                     `<span class="text-amber-400 font-bold">Belum Lunas</span>`;
