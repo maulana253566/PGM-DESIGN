@@ -246,14 +246,14 @@
             </div>
         </section>
 
-        <!-- PANEL REKAPITULASI KEUANGAN BULANAN DETAIL PER BARIS -->
+        <!-- PANEL REKAPITULASI KEUANGAN BULANAN DETAIL PER BARIS & PER MINGGU -->
         <section class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6">
             <div class="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-slate-800 pb-4 gap-3">
                 <div>
                     <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Rinci Per Baris (Bulanan)
+                        <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Bulanan & Per Minggu
                     </h2>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 otomatis tambah Rp 5.000 per hari. Saat status <b>LUNAS</b>, denda & biaya admin otomatis berhenti/terkunci. Centang ≥ 2 baris lalu klik <b>Gabung</b> agar denda dihitung satu kesatuan.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 otomatis tambah Rp 5.000 per hari. Saat status <b>LUNAS</b>, denda & biaya admin otomatis berhenti/terkunci. Ketik uang pajak sendiri di tiap minggu.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="btn-gabung-baris" onclick="gabungkanBarisTerpilih()" disabled class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-black transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-500 hover:text-slate-950 cursor-pointer">
@@ -264,51 +264,63 @@
                 </div>
             </div>
 
-            <!-- TABEL RINCIAN PER BARIS -->
-            <div class="overflow-x-auto no-scrollbar border border-slate-800 rounded-xl bg-slate-950 p-2">
-                <table class="w-full text-left text-xs text-slate-300">
-                    <thead class="bg-slate-900 text-slate-400 uppercase text-[9px] font-bold border-b border-slate-800">
-                        <tr>
-                            <th class="p-2.5 w-8 text-center">Pilih</th>
-                            <th class="p-2.5">Tanggal</th>
-                            <th class="p-2.5">Nama Pembeli</th>
-                            <th class="p-2.5">No. WhatsApp</th>
-                            <th class="p-2.5">Nominal DANA</th>
-                            <th class="p-2.5">Keuntungan Admin (+Denda)</th>
-                            <th class="p-2.5">Status / Keterangan</th>
-                            <th class="p-2.5 text-center">Pulihkan / Hapus</th>
-                        </tr>
-                    </thead>
-                    <tbody id="tabel-rekap-rinci" class="divide-y divide-slate-900">
-                        <tr>
-                            <td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data rekap untuk bulan ini.</td>
-                        </tr>
-                    </tbody>
-                </table>
+            <!-- RINGKASAN PER MINGGU (M1 - M5) DENGAN INPUT PAJAK SENDIRI PER MINGGU -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-sm font-extrabold text-amber-400 uppercase tracking-wider flex items-center gap-2">
+                        <i class="fas fa-calendar-week"></i> Rincian Per Minggu (<span id="label-bulan-minggu">Bulan Ini</span>)
+                    </h3>
+                    <span class="text-[10px] text-slate-400">Hasil Bersih Minggu = Hasil Kotor Minggu − Pajak Minggu (ketik manual)</span>
+                </div>
+                <div id="grid-rekap-mingguan" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3"></div>
             </div>
 
-            <!-- TOTAL KESELURUHAN + PERHITUNGAN UANG PAJAK -->
+            <!-- TABEL RINCIAN PER BARIS -->
+            <div class="space-y-2">
+                <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Rincian Transaksi Per Baris</h3>
+                <div class="overflow-x-auto no-scrollbar border border-slate-800 rounded-xl bg-slate-950 p-2">
+                    <table class="w-full text-left text-xs text-slate-300">
+                        <thead class="bg-slate-900 text-slate-400 uppercase text-[9px] font-bold border-b border-slate-800">
+                            <tr>
+                                <th class="p-2.5 w-8 text-center">Pilih</th>
+                                <th class="p-2.5">Tanggal</th>
+                                <th class="p-2.5">Nama Pembeli</th>
+                                <th class="p-2.5">No. WhatsApp</th>
+                                <th class="p-2.5">Nominal DANA</th>
+                                <th class="p-2.5">Keuntungan Admin (+Denda)</th>
+                                <th class="p-2.5">Status / Keterangan</th>
+                                <th class="p-2.5 text-center">Pulihkan / Hapus</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabel-rekap-rinci" class="divide-y divide-slate-900">
+                            <tr>
+                                <td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data rekap untuk bulan ini.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TOTAL KESELURUHAN BULANAN (OTOMATIS DARI AKUMULASI PER MINGGU) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 bg-slate-950 border border-slate-800 p-4 rounded-xl items-center">
                 <div>
                     <p class="text-[10px] text-slate-400 uppercase font-bold">Total Pelanggan (≥ Rp 20rb)</p>
                     <h3 id="rekap-total-pelanggan" class="text-lg font-black text-white mt-1">0 Orang</h3>
                 </div>
                 <div>
-                    <p class="text-[10px] text-slate-400 uppercase font-bold">Total Omzet</p>
+                    <p class="text-[10px] text-slate-400 uppercase font-bold">Total Omzet Bulanan</p>
                     <h3 id="rekap-total-omzet" class="text-lg font-black text-sky-400 mt-1">Rp 0</h3>
                 </div>
                 <div>
-                    <p class="text-[10px] text-slate-400 uppercase font-bold">Untung Kotor (Admin + Denda)</p>
+                    <p class="text-[10px] text-slate-400 uppercase font-bold">Total Hasil Kotor Bulanan</p>
                     <h3 id="rekap-total-profit" class="text-lg font-black text-amber-400 mt-1">Rp 0</h3>
                 </div>
                 <div>
-                    <label for="input-uang-pajak" class="block text-[10px] text-rose-400 uppercase font-bold mb-1">
-                        <i class="fas fa-receipt mr-1"></i> Uang Pajak (Ketik Sendiri):
-                    </label>
-                    <input type="number" id="input-uang-pajak" oninput="hitungProfitBersih()" placeholder="0" class="w-full bg-slate-900 border border-rose-500/40 rounded-lg px-3 py-1.5 text-sm font-extrabold text-rose-400 font-mono focus:outline-none focus:border-rose-400">
+                    <p class="text-[10px] text-rose-400 uppercase font-bold">Total Pajak (Akumulasi Minggu)</p>
+                    <h3 id="rekap-total-pajak-bulanan" class="text-lg font-black text-rose-400 mt-1">Rp 0</h3>
                 </div>
                 <div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl">
-                    <p class="text-[10px] text-emerald-300 uppercase font-bold">Sisa Untung Bersih Saya</p>
+                    <p class="text-[10px] text-emerald-300 uppercase font-bold">Sisa Hasil Bersih Bulanan</p>
                     <h3 id="rekap-profit-bersih-akhir" class="text-lg font-black text-emerald-400 mt-0.5">Rp 0</h3>
                 </div>
             </div>
@@ -353,7 +365,7 @@
                 document.getElementById('admin-lock-overlay').classList.add('hidden');
             }
             inisialisasiDropdownBulan();
-            muatPajakTersimpan();
+            renderRekapBulanan();
         };
 
         function verifikasiPinAdmin() {
@@ -869,24 +881,42 @@
             return isNaN(parsed.getTime()) ? null : parsed;
         }
 
-        function getKodeBulanDariItem(item) {
-            if (item.bulanRekap) return item.bulanRekap;
-
+        function getTanggalObjItem(item) {
             const tgl = parseTanggalIndo(item.tanggal || item.tanggalPinjam);
-            if (tgl && !isNaN(tgl.getTime())) {
-                const yyyy = tgl.getFullYear();
-                const mm = String(tgl.getMonth() + 1).padStart(2, '0');
-                return `${yyyy}-${mm}`;
-            }
-
+            if (tgl && !isNaN(tgl.getTime())) return tgl;
             if (item.createdAt || item.timestamp) {
                 const d = new Date(item.createdAt || item.timestamp);
-                if (!isNaN(d.getTime())) {
-                    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-                }
+                if (!isNaN(d.getTime())) return d;
             }
+            return null;
+        }
 
+        function getKodeBulanDariItem(item) {
+            if (item.bulanRekap) return item.bulanRekap;
+            const d = getTanggalObjItem(item);
+            if (d) {
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            }
             return '2026-12';
+        }
+
+        function getMingguKeDalamBulan(item) {
+            const d = getTanggalObjItem(item);
+            if (!d) return 1;
+            const hari = d.getDate();
+            return Math.min(5, Math.max(1, Math.ceil(hari / 7)));
+        }
+
+        function getRentangTanggalMinggu(bulanStr, mingguKe) {
+            const [thnStr, blnStr] = bulanStr.split('-');
+            const tahun = parseInt(thnStr, 10) || 2026;
+            const bulanIdx = (parseInt(blnStr, 10) || 12) - 1;
+            const hariTerakhirBulan = new Date(tahun, bulanIdx + 1, 0).getDate();
+
+            const tglAwal = (mingguKe - 1) * 7 + 1;
+            if (tglAwal > hariTerakhirBulan) return null;
+            const tglAkhir = Math.min(hariTerakhirBulan, mingguKe * 7);
+            return `Tgl ${tglAwal}–${tglAkhir}`;
         }
 
         function isTransaksiValidRekap(item) {
@@ -1055,6 +1085,52 @@
                 })
                 .catch((err) => {
                     alert("Gagal memulihkan data: " + err.message);
+                });
+        }
+
+        function pulihkanGabunganKeTransaksiUtama(gabunganKeyId) {
+            const itemGab = listRekapGabunganGlobal.find(g => g.gabunganKeyId === gabunganKeyId);
+            if (!itemGab) return;
+
+            const jumlahTrx = Number(itemGab.jumlahGabungan) || (Array.isArray(itemGab.anggotaGabungan) ? itemGab.anggotaGabungan.length : 1);
+            if (!confirm(`Pulihkan gabungan "${itemGab.nama || 'Pembeli'}" (${jumlahTrx} transaksi) ke tabel Kelola Transaksi sebagai 1 baris agar bisa langsung klik Lunas sekaligus?`)) {
+                return;
+            }
+
+            const nominalPokok = getNominalPokokItem(itemGab);
+            const feeAdmin = hitungFeeAdminItem(itemGab, nominalPokok);
+            const infoDenda = hitungDendaKeterlambatan(itemGab);
+            const totalDasar = Number(itemGab.total || (nominalPokok + feeAdmin));
+
+            const dataDipulihkan = {
+                nama: itemGab.nama || 'Pembeli',
+                noHp: itemGab.noHp || itemGab.whatsapp || '-',
+                whatsapp: itemGab.whatsapp || itemGab.noHp || '-',
+                dana: itemGab.dana || '-',
+                user_email: itemGab.user_email || '-',
+                tanggal: itemGab.tanggal || '-',
+                jatuhTempoStr: itemGab.jatuhTempoStr || '-',
+                jenis: itemGab.jenis || 'KASBON',
+                bulanRekap: getKodeBulanDariItem(itemGab),
+                nominal: nominalPokok,
+                biayaAdmin: feeAdmin,
+                total: totalDasar,
+                status: isStatusLunas(itemGab) ? 'LUNAS' : 'BELUM LUNAS',
+                dipulihkanDariGabungan: true,
+                jumlahGabungan: jumlahTrx
+            };
+
+            if (infoDenda.nominalDenda > 0 && !isStatusLunas(itemGab)) {
+                // Denda berjalan tetap dihitung otomatis dari tanggal & jenis KASBON
+            }
+
+            kasbonRef.push(dataDipulihkan)
+                .then(() => rekapGabunganRef.child(gabunganKeyId).remove())
+                .then(() => {
+                    alert(`↩️ Gabungan "${dataDipulihkan.nama}" berhasil dipulihkan ke tabel Kelola Transaksi! Sekarang tinggal klik tombol Lunas.`);
+                })
+                .catch((err) => {
+                    alert("Gagal memulihkan gabungan: " + err.message);
                 });
         }
 
@@ -1308,12 +1384,15 @@
                 aksiButtons += `<button onclick="hapusNota('${item.keyId}')" class="px-2.5 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white border border-rose-500/30 font-bold text-[11px] transition cursor-pointer">Hapus</button>`;
 
                 const noWaDisplay = item.noHp || item.whatsapp || '-';
+                const labelGabungan = item.dipulihkanDariGabungan
+                    ? ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">Gabungan (${item.jumlahGabungan || 2}x)</span>`
+                    : '';
 
                 tr.innerHTML = `
                     <td class="p-3 text-slate-400 text-[11px]">${item.tanggal || '-'}</td>
                     <td class="p-3 text-[11px]">${item.jenis === 'KASBON' ? '[Kasbon] ' + (item.jatuhTempoStr || '-') : '[Direct] Cash'}</td>
                     <td class="p-3 font-bold text-white">
-                        <div>${item.nama || '-'}</div>
+                        <div>${item.nama || '-'}${labelGabungan}</div>
                         <div class="text-[9px] text-amber-400 font-mono">${item.user_email || '-'}</div>
                     </td>
                     <td class="p-3 font-mono text-emerald-400 font-bold">${noWaDisplay}</td>
@@ -1376,34 +1455,23 @@
         function gantiBulanRekap() {
             barisTerpilihUntukGabung.clear();
             updateTombolGabung();
-            muatPajakTersimpan();
             renderRekapBulanan();
         }
 
-        function muatPajakTersimpan() {
-            const bulan = document.getElementById('filter-bulan-rekap')?.value || '2026-12';
-            const pajakTersimpan = localStorage.getItem('pgm_pajak_' + bulan);
-            const inputPajak = document.getElementById('input-uang-pajak');
-            if (inputPajak) {
-                inputPajak.value = pajakTersimpan !== null ? pajakTersimpan : '';
-            }
+        function getStorageKeyPajakMinggu(bulan, mingguKe) {
+            return `pgm_pajak_${bulan}_m${mingguKe}`;
         }
 
-        function hitungProfitBersih() {
-            const bulan = document.getElementById('filter-bulan-rekap')?.value || '2026-12';
-            const inputPajak = document.getElementById('input-uang-pajak');
-            const nilaiPajak = parseFloat(inputPajak?.value) || 0;
+        function getPajakMingguTersimpan(bulan, mingguKe) {
+            const val = localStorage.getItem(getStorageKeyPajakMinggu(bulan, mingguKe));
+            if (val === null || val === '') return '';
+            const num = parseFloat(val);
+            return isNaN(num) ? '' : String(num);
+        }
 
-            localStorage.setItem('pgm_pajak_' + bulan, nilaiPajak);
-
-            const sisaUntungBersih = totalProfitKotorSaatIni - nilaiPajak;
-            const elBersih = document.getElementById('rekap-profit-bersih-akhir');
-            if (elBersih) {
-                elBersih.innerText = `Rp ${sisaUntungBersih.toLocaleString('id-ID')}`;
-                elBersih.className = sisaUntungBersih < 0
-                    ? "text-lg font-black text-rose-400 mt-0.5"
-                    : "text-lg font-black text-emerald-400 mt-0.5";
-            }
+        function onInputPajakMinggu(bulan, mingguKe, rawVal) {
+            localStorage.setItem(getStorageKeyPajakMinggu(bulan, mingguKe), rawVal);
+            hitungUlangTotalDanMinggu();
         }
 
         function hitungFeeAdminItem(item, nominal) {
@@ -1422,14 +1490,65 @@
             return 3500;
         }
 
+        let dataMingguSaatIni = {};
+
+        function hitungUlangTotalDanMinggu() {
+            const bulan = document.getElementById('filter-bulan-rekap')?.value || '2026-12';
+            let totalPajakBulanan = 0;
+
+            for (let m = 1; m <= 5; m++) {
+                const stats = dataMingguSaatIni[m] || { omzet: 0, profit: 0, pelanggan: 0 };
+                const inputEl = document.getElementById(`input-pajak-m${m}`);
+                const bersihEl = document.getElementById(`bersih-m${m}`);
+
+                const nilaiPajak = inputEl ? (parseFloat(inputEl.value) || 0) : 0;
+                totalPajakBulanan += nilaiPajak;
+
+                const sisaBersihMinggu = stats.profit - nilaiPajak;
+                if (bersihEl) {
+                    bersihEl.innerText = `Rp ${sisaBersihMinggu.toLocaleString('id-ID')}`;
+                    bersihEl.className = sisaBersihMinggu < 0
+                        ? "text-sm font-black text-rose-400"
+                        : "text-sm font-black text-emerald-400";
+                }
+            }
+
+            const sisaUntungBersihBulanan = totalProfitKotorSaatIni - totalPajakBulanan;
+            const elPajakBulanan = document.getElementById('rekap-total-pajak-bulanan');
+            if (elPajakBulanan) {
+                elPajakBulanan.innerText = `Rp ${totalPajakBulanan.toLocaleString('id-ID')}`;
+            }
+
+            const elBersih = document.getElementById('rekap-profit-bersih-akhir');
+            if (elBersih) {
+                elBersih.innerText = `Rp ${sisaUntungBersihBulanan.toLocaleString('id-ID')}`;
+                elBersih.className = sisaUntungBersihBulanan < 0
+                    ? "text-lg font-black text-rose-400 mt-0.5"
+                    : "text-lg font-black text-emerald-400 mt-0.5";
+            }
+        }
+
         function renderRekapBulanan() {
             const selectBulan = document.getElementById('filter-bulan-rekap');
             const tbodyRinci = document.getElementById('tabel-rekap-rinci');
-            if (!selectBulan || !tbodyRinci) return;
+            const gridMingguan = document.getElementById('grid-rekap-mingguan');
+            if (!selectBulan || !tbodyRinci || !gridMingguan) return;
 
             const bulanDipilih = selectBulan.value;
+            const labelBulanTeks = selectBulan.options[selectBulan.selectedIndex]?.text || bulanDipilih;
+            const elLabelBulanMinggu = document.getElementById('label-bulan-minggu');
+            if (elLabelBulanMinggu) elLabelBulanMinggu.innerText = labelBulanTeks;
+
             tbodyRinci.innerHTML = '';
             window._mapBarisRekapSaatIni = {};
+
+            dataMingguSaatIni = {
+                1: { omzet: 0, profit: 0, pelanggan: 0 },
+                2: { omzet: 0, profit: 0, pelanggan: 0 },
+                3: { omzet: 0, profit: 0, pelanggan: 0 },
+                4: { omzet: 0, profit: 0, pelanggan: 0 },
+                5: { omzet: 0, profit: 0, pelanggan: 0 }
+            };
 
             const semuaDataRekap = [
                 ...listRekapGabunganGlobal,
@@ -1455,6 +1574,7 @@
                 adaData = true;
                 totalPelangganValid++;
 
+                const mingguKe = getMingguKeDalamBulan(item);
                 const rowUid = item.gabunganKeyId || item.arsipKeyId || item.keyId || ('row_' + idx);
                 window._mapBarisRekapSaatIni[rowUid] = item;
 
@@ -1467,10 +1587,16 @@
                 totalOmzet += totalTrans;
                 totalProfit += totalKeuntunganItem;
 
+                dataMingguSaatIni[mingguKe].omzet += totalTrans;
+                dataMingguSaatIni[mingguKe].profit += totalKeuntunganItem;
+                dataMingguSaatIni[mingguKe].pelanggan += 1;
+
                 const isLunas = isStatusLunas(item);
                 let statusRincianBadge = isLunas ? 
                     `<span class="text-emerald-400 font-bold">Lunas</span>` : 
                     `<span class="text-amber-400 font-bold">Belum Lunas</span>`;
+
+                statusRincianBadge += ` <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[9px] font-bold">M${mingguKe}</span>`;
 
                 if (item.isGabungan) {
                     statusRincianBadge += ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">Gabungan (${item.jumlahGabungan || 2}x)</span>`;
@@ -1486,7 +1612,8 @@
                 let tombolAksiRekap = "";
                 if (item.isGabungan) {
                     tombolAksiRekap = `
-                        <div class="flex items-center justify-center gap-1">
+                        <div class="flex items-center justify-center gap-1 flex-wrap">
+                            <button onclick="pulihkanGabunganKeTransaksiUtama('${item.gabunganKeyId}')" class="px-2 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 text-[10px] font-bold transition cursor-pointer" title="Pulihkan gabungan ke tabel transaksi agar bisa langsung klik Lunas sekaligus"><i class="fas fa-undo"></i> Pulihkan</button>
                             <button onclick="pisahkanGabungan('${item.gabunganKeyId}')" class="px-2 py-1 rounded bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 text-[10px] font-bold transition cursor-pointer" title="Pisahkan kembali baris gabungan">Pisah</button>
                             <button onclick="rekapGabunganRef.child('${item.gabunganKeyId}').remove()" class="px-2 py-1 rounded bg-rose-500/20 hover:bg-rose-500 text-rose-400 hover:text-white text-[10px] font-bold transition cursor-pointer" title="Hapus gabungan"><i class="fas fa-trash"></i></button>
                         </div>
@@ -1526,6 +1653,64 @@
                 tbodyRinci.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada transaksi di bulan ini (Rp 0).</td></tr>`;
             }
 
+            gridMingguan.innerHTML = '';
+            for (let m = 1; m <= 5; m++) {
+                const rentang = getRentangTanggalMinggu(bulanDipilih, m);
+                if (!rentang) continue;
+
+                const stats = dataMingguSaatIni[m] || { omzet: 0, profit: 0, pelanggan: 0 };
+                const pajakTersimpan = getPajakMingguTersimpan(bulanDipilih, m);
+                const nilaiPajak = parseFloat(pajakTersimpan) || 0;
+                const bersihMinggu = stats.profit - nilaiPajak;
+
+                const card = document.createElement('div');
+                card.className = "bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 flex flex-col justify-between";
+                card.innerHTML = `
+                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                        <div>
+                            <div class="text-xs font-black text-white">Minggu ke-${m}</div>
+                            <div class="text-[10px] text-slate-400">${rentang} • ${stats.pelanggan} trx</div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[10px] font-bold">M${m}</span>
+                    </div>
+
+                    <div class="space-y-1 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] text-slate-400">Omzet:</span>
+                            <span class="font-mono font-bold text-sky-400">Rp ${stats.omzet.toLocaleString('id-ID')}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] text-slate-400">Hasil Kotor:</span>
+                            <span class="font-mono font-extrabold text-amber-400">Rp ${stats.profit.toLocaleString('id-ID')}</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label for="input-pajak-m${m}" class="block text-[10px] text-rose-400 font-bold mb-1">
+                            <i class="fas fa-receipt mr-1"></i> Uang Pajak M${m} (Ketik):
+                        </label>
+                        <input
+                            type="number"
+                            id="input-pajak-m${m}"
+                            value="${pajakTersimpan}"
+                            min="0"
+                            step="any"
+                            placeholder="0"
+                            oninput="onInputPajakMinggu('${bulanDipilih}', ${m}, this.value)"
+                            class="w-full bg-slate-900 border border-rose-500/40 rounded-lg px-2.5 py-1 text-xs font-extrabold text-rose-400 font-mono focus:outline-none focus:border-rose-400"
+                        >
+                    </div>
+
+                    <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between">
+                        <span class="text-[10px] text-emerald-300 font-bold">Hasil Bersih:</span>
+                        <span id="bersih-m${m}" class="text-sm font-black ${bersihMinggu < 0 ? 'text-rose-400' : 'text-emerald-400'}">
+                            Rp ${bersihMinggu.toLocaleString('id-ID')}
+                        </span>
+                    </div>
+                `;
+                gridMingguan.appendChild(card);
+            }
+
             totalProfitKotorSaatIni = totalProfit;
             updateTombolGabung();
 
@@ -1533,7 +1718,7 @@
             document.getElementById('rekap-total-omzet').innerText = `Rp ${totalOmzet.toLocaleString('id-ID')}`;
             document.getElementById('rekap-total-profit').innerText = `Rp ${totalProfit.toLocaleString('id-ID')}`;
 
-            hitungProfitBersih();
+            hitungUlangTotalDanMinggu();
         }
     </script>
 </body>
