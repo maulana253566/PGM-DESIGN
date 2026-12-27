@@ -253,7 +253,7 @@
                     <h2 class="text-xl font-bold text-white flex items-center gap-2">
                         <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Bulanan & Per Minggu
                     </h2>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Masa tenggang 3 hari (H+3) bebas denda. Mulai hari ke-4 otomatis tambah Rp 5.000 per hari. Saat status <b>LUNAS</b>, denda & biaya admin otomatis berhenti/terkunci. Ketik uang pajak sendiri di tiap minggu.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Rekapan mingguan dihitung <b>dari hari Minggu sampai hari Minggu</b>. Masa tenggang 3 hari (H+3) bebas denda, mulai hari ke-4 +Rp 5.000/hari. Saat status <b>LUNAS</b>, denda & admin terkunci. Ketik uang pajak sendiri di tiap minggu.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="btn-gabung-baris" onclick="gabungkanBarisTerpilih()" disabled class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-black transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-500 hover:text-slate-950 cursor-pointer">
@@ -264,11 +264,11 @@
                 </div>
             </div>
 
-            <!-- RINGKASAN PER MINGGU (M1 - M5) DENGAN INPUT PAJAK SENDIRI PER MINGGU -->
+            <!-- RINGKASAN PER MINGGU (MINGGU KE-MINGGU) DENGAN INPUT PAJAK SENDIRI PER MINGGU -->
             <div class="space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between flex-wrap gap-2">
                     <h3 class="text-sm font-extrabold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                        <i class="fas fa-calendar-week"></i> Rincian Per Minggu (<span id="label-bulan-minggu">Bulan Ini</span>)
+                        <i class="fas fa-calendar-week"></i> Rincian Per Minggu — Minggu s/d Minggu (<span id="label-bulan-minggu">Bulan Ini</span>)
                     </h3>
                     <span class="text-[10px] text-slate-400">Hasil Bersih Minggu = Hasil Kotor Minggu − Pajak Minggu (ketik manual)</span>
                 </div>
@@ -900,23 +900,72 @@
             return '2026-12';
         }
 
-        function getMingguKeDalamBulan(item) {
-            const d = getTanggalObjItem(item);
-            if (!d) return 1;
-            const hari = d.getDate();
-            return Math.min(5, Math.max(1, Math.ceil(hari / 7)));
-        }
-
-        function getRentangTanggalMinggu(bulanStr, mingguKe) {
+        // ==================== PERHITUNGAN MINGGU: MINGGU KE MINGGU ====================
+        // Minggu dimulai dari hari Minggu (getDay() === 0) sampai hari Minggu berikutnya (7 hari: Minggu..Sabtu, lalu Minggu berikutnya).
+        // Setiap blok minggu pada bulan yang dipilih dihitung dari hari Minggu pertama bulan itu (atau sisa hari di awal bulan sebelum hari Minggu pertama).
+        function getDaftarBlokMingguBulan(bulanStr) {
             const [thnStr, blnStr] = bulanStr.split('-');
             const tahun = parseInt(thnStr, 10) || 2026;
             const bulanIdx = (parseInt(blnStr, 10) || 12) - 1;
-            const hariTerakhirBulan = new Date(tahun, bulanIdx + 1, 0).getDate();
+            const hariTerakhir = new Date(tahun, bulanIdx + 1, 0).getDate();
 
-            const tglAwal = (mingguKe - 1) * 7 + 1;
-            if (tglAwal > hariTerakhirBulan) return null;
-            const tglAkhir = Math.min(hariTerakhirBulan, mingguKe * 7);
-            return `Tgl ${tglAwal}–${tglAkhir}`;
+            const namaBulanSingkat = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            const blnLabel = namaBulanSingkat[bulanIdx] || '';
+
+            const blokList = [];
+            let tglMulai = 1;
+            let idx = 1;
+
+            while (tglMulai <= hariTerakhir) {
+                const dMulai = new Date(tahun, bulanIdx, tglMulai);
+                const dayOfWeek = dMulai.getDay(); // 0 = Minggu, 1 = Senin, ..., 6 = Sabtu
+
+                // Jika tglMulai bukan hari Minggu (misal awal bulan jatuh pada Senin-Sabtu),
+                // blok berakhir tepat sebelum hari Minggu berikutnya (Sabtu), lalu blok berikutnya dimulai hari Minggu!
+                let tglAkhir;
+                if (idx === 1 && dayOfWeek !== 0) {
+                    const hariSampaiSabtu = 6 - dayOfWeek;
+                    tglAkhir = Math.min(hariTerakhir, tglMulai + hariSampaiSabtu);
+                } else {
+                    // Dimulai pada hari Minggu: berjalan 7 hari (Minggu s/d Sabtu, dan berakhir menjelang hari Minggu berikutnya)
+                    tglAkhir = Math.min(hariTerakhir, tglMulai + 6);
+                }
+
+                const isMulaiMinggu = dMulai.getDay() === 0;
+                const dAkhir = new Date(tahun, bulanIdx, tglAkhir);
+                const nextDayAfterAkhir = tglAkhir < hariTerakhir ? `${tglAkhir + 1} ${blnLabel}` : `Akhir ${blnLabel}`;
+                const rentangTeks = isMulaiMinggu
+                    ? `Min ${tglMulai}–${tglAkhir} ${blnLabel} (s/d Min ${nextDayAfterAkhir})`
+                    : `Tgl ${tglMulai}–${tglAkhir} ${blnLabel} (pra-Min)`;
+
+                blokList.push({
+                    no: idx,
+                    startDay: tglMulai,
+                    endDay: tglAkhir,
+                    labelJudul: `Minggu ke-${idx}`,
+                    rentangTeks: rentangTeks
+                });
+
+                tglMulai = tglAkhir + 1;
+                idx++;
+            }
+
+            return blokList;
+        }
+
+        function getMingguKeDalamBulan(item, bulanStr) {
+            const d = getTanggalObjItem(item);
+            if (!d) return 1;
+            const targetBulan = bulanStr || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+            const blokList = getDaftarBlokMingguBulan(targetBulan);
+            const hari = d.getDate();
+
+            for (const blok of blokList) {
+                if (hari >= blok.startDay && hari <= blok.endDay) {
+                    return blok.no;
+                }
+            }
+            return 1;
         }
 
         function isTransaksiValidRekap(item) {
@@ -1099,7 +1148,6 @@
 
             const nominalPokok = getNominalPokokItem(itemGab);
             const feeAdmin = hitungFeeAdminItem(itemGab, nominalPokok);
-            const infoDenda = hitungDendaKeterlambatan(itemGab);
             const totalDasar = Number(itemGab.total || (nominalPokok + feeAdmin));
 
             const dataDipulihkan = {
@@ -1119,10 +1167,6 @@
                 dipulihkanDariGabungan: true,
                 jumlahGabungan: jumlahTrx
             };
-
-            if (infoDenda.nominalDenda > 0 && !isStatusLunas(itemGab)) {
-                // Denda berjalan tetap dihitung otomatis dari tanggal & jenis KASBON
-            }
 
             kasbonRef.push(dataDipulihkan)
                 .then(() => rekapGabunganRef.child(gabunganKeyId).remove())
@@ -1491,12 +1535,13 @@
         }
 
         let dataMingguSaatIni = {};
+        let blokMingguAktif = [];
 
         function hitungUlangTotalDanMinggu() {
-            const bulan = document.getElementById('filter-bulan-rekap')?.value || '2026-12';
             let totalPajakBulanan = 0;
 
-            for (let m = 1; m <= 5; m++) {
+            blokMingguAktif.forEach((blok) => {
+                const m = blok.no;
                 const stats = dataMingguSaatIni[m] || { omzet: 0, profit: 0, pelanggan: 0 };
                 const inputEl = document.getElementById(`input-pajak-m${m}`);
                 const bersihEl = document.getElementById(`bersih-m${m}`);
@@ -1511,7 +1556,7 @@
                         ? "text-sm font-black text-rose-400"
                         : "text-sm font-black text-emerald-400";
                 }
-            }
+            });
 
             const sisaUntungBersihBulanan = totalProfitKotorSaatIni - totalPajakBulanan;
             const elPajakBulanan = document.getElementById('rekap-total-pajak-bulanan');
@@ -1539,16 +1584,15 @@
             const elLabelBulanMinggu = document.getElementById('label-bulan-minggu');
             if (elLabelBulanMinggu) elLabelBulanMinggu.innerText = labelBulanTeks;
 
+            blokMingguAktif = getDaftarBlokMingguBulan(bulanDipilih);
+
             tbodyRinci.innerHTML = '';
             window._mapBarisRekapSaatIni = {};
 
-            dataMingguSaatIni = {
-                1: { omzet: 0, profit: 0, pelanggan: 0 },
-                2: { omzet: 0, profit: 0, pelanggan: 0 },
-                3: { omzet: 0, profit: 0, pelanggan: 0 },
-                4: { omzet: 0, profit: 0, pelanggan: 0 },
-                5: { omzet: 0, profit: 0, pelanggan: 0 }
-            };
+            dataMingguSaatIni = {};
+            blokMingguAktif.forEach((blok) => {
+                dataMingguSaatIni[blok.no] = { omzet: 0, profit: 0, pelanggan: 0 };
+            });
 
             const semuaDataRekap = [
                 ...listRekapGabunganGlobal,
@@ -1574,7 +1618,11 @@
                 adaData = true;
                 totalPelangganValid++;
 
-                const mingguKe = getMingguKeDalamBulan(item);
+                const mingguKe = getMingguKeDalamBulan(item, bulanDipilih);
+                if (!dataMingguSaatIni[mingguKe]) {
+                    dataMingguSaatIni[mingguKe] = { omzet: 0, profit: 0, pelanggan: 0 };
+                }
+
                 const rowUid = item.gabunganKeyId || item.arsipKeyId || item.keyId || ('row_' + idx);
                 window._mapBarisRekapSaatIni[rowUid] = item;
 
@@ -1654,10 +1702,8 @@
             }
 
             gridMingguan.innerHTML = '';
-            for (let m = 1; m <= 5; m++) {
-                const rentang = getRentangTanggalMinggu(bulanDipilih, m);
-                if (!rentang) continue;
-
+            blokMingguAktif.forEach((blok) => {
+                const m = blok.no;
                 const stats = dataMingguSaatIni[m] || { omzet: 0, profit: 0, pelanggan: 0 };
                 const pajakTersimpan = getPajakMingguTersimpan(bulanDipilih, m);
                 const nilaiPajak = parseFloat(pajakTersimpan) || 0;
@@ -1666,12 +1712,13 @@
                 const card = document.createElement('div');
                 card.className = "bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 flex flex-col justify-between";
                 card.innerHTML = `
-                    <div class="flex items-center justify-between border-b border-slate-800/80 pb-2">
+                    <div class="flex items-start justify-between border-b border-slate-800/80 pb-2 gap-1">
                         <div>
-                            <div class="text-xs font-black text-white">Minggu ke-${m}</div>
-                            <div class="text-[10px] text-slate-400">${rentang} • ${stats.pelanggan} trx</div>
+                            <div class="text-xs font-black text-white">${blok.labelJudul}</div>
+                            <div class="text-[10px] text-slate-400 leading-tight mt-0.5">${blok.rentangTeks}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">${stats.pelanggan} trx</div>
                         </div>
-                        <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[10px] font-bold">M${m}</span>
+                        <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[10px] font-bold shrink-0">M${m}</span>
                     </div>
 
                     <div class="space-y-1 text-xs">
@@ -1709,7 +1756,7 @@
                     </div>
                 `;
                 gridMingguan.appendChild(card);
-            }
+            });
 
             totalProfitKotorSaatIni = totalProfit;
             updateTombolGabung();
