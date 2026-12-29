@@ -246,14 +246,14 @@
             </div>
         </section>
 
-        <!-- PANEL REKAPITULASI KEUANGAN BULANAN DETAIL PER BARIS & PER MINGGU -->
+        <!-- PANEL REKAPITULASI KEUANGAN BULANAN DETAIL PER BARIS & PER DIS -->
         <section class="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-6">
             <div class="flex flex-col md:flex-row items-start md:items-center justify-between border-b border-slate-800 pb-4 gap-3">
                 <div>
                     <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                        <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Bulanan & Per Minggu
+                        <i class="fas fa-chart-line text-amber-400"></i> Rekapitulasi Bulanan & Per DIS
                     </h2>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Rekapan mingguan dihitung <b>dari hari Minggu sampai hari Minggu</b>. Masa tenggang 3 hari (H+3) bebas denda, mulai hari ke-4 +Rp 5.000/hari. Saat status <b>LUNAS</b>, denda & admin terkunci. Ketik uang pajak sendiri di tiap minggu.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Rekapan berjalan fleksibel per sesi <b>DIS 1, DIS 2, dst.</b> Klik <b>Selesai</b> untuk mengunci omzet & hasil bersih DIS tersebut lalu lanjut ke DIS berikutnya. Masa tenggang 3 hari (H+3) bebas denda, mulai hari ke-4 +Rp 5.000/hari.</p>
                 </div>
                 <div class="flex flex-wrap items-center gap-2">
                     <button type="button" id="btn-gabung-baris" onclick="gabungkanBarisTerpilih()" disabled class="px-3 py-1.5 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-black transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-amber-500 hover:text-slate-950 cursor-pointer">
@@ -264,15 +264,15 @@
                 </div>
             </div>
 
-            <!-- RINGKASAN PER MINGGU (MINGGU KE-MINGGU) DENGAN INPUT PAJAK SENDIRI PER MINGGU -->
+            <!-- RINGKASAN PER DIS (DIS 1 -> DIS 2 -> DST.) DENGAN POTONG PAJAK & TOMBOL SELESAI -->
             <div class="space-y-3">
                 <div class="flex items-center justify-between flex-wrap gap-2">
                     <h3 class="text-sm font-extrabold text-amber-400 uppercase tracking-wider flex items-center gap-2">
-                        <i class="fas fa-calendar-week"></i> Rincian Per Minggu — Minggu s/d Minggu (<span id="label-bulan-minggu">Bulan Ini</span>)
+                        <i class="fas fa-layer-group"></i> Rincian Per DIS (<span id="label-bulan-minggu">Bulan Ini</span>)
                     </h3>
-                    <span class="text-[10px] text-slate-400">Hasil Bersih Minggu = Hasil Kotor Minggu − Pajak Minggu (ketik manual)</span>
+                    <span class="text-[10px] text-slate-400">Hasil Bersih = Hasil Kotor − Pajak (klik <b>Selesai</b> untuk mengunci DIS & buka DIS berikutnya)</span>
                 </div>
-                <div id="grid-rekap-mingguan" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3"></div>
+                <div id="grid-rekap-mingguan" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"></div>
             </div>
 
             <!-- TABEL RINCIAN PER BARIS -->
@@ -301,7 +301,7 @@
                 </div>
             </div>
 
-            <!-- TOTAL KESELURUHAN BULANAN (OTOMATIS DARI AKUMULASI PER MINGGU) -->
+            <!-- TOTAL KESELURUHAN BULANAN (OTOMATIS DARI AKUMULASI PER DIS) -->
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 bg-slate-950 border border-slate-800 p-4 rounded-xl items-center">
                 <div>
                     <p class="text-[10px] text-slate-400 uppercase font-bold">Total Pelanggan (≥ Rp 20rb)</p>
@@ -316,7 +316,7 @@
                     <h3 id="rekap-total-profit" class="text-lg font-black text-amber-400 mt-1">Rp 0</h3>
                 </div>
                 <div>
-                    <p class="text-[10px] text-rose-400 uppercase font-bold">Total Pajak (Akumulasi Minggu)</p>
+                    <p class="text-[10px] text-rose-400 uppercase font-bold">Total Pajak (Akumulasi DIS)</p>
                     <h3 id="rekap-total-pajak-bulanan" class="text-lg font-black text-rose-400 mt-1">Rp 0</h3>
                 </div>
                 <div class="bg-emerald-500/10 border border-emerald-500/30 p-3 rounded-xl">
@@ -345,6 +345,7 @@
         const kasbonRef = database.ref('kasbon_list');
         const rekapArsipRef = database.ref('rekap_arsip');
         const rekapGabunganRef = database.ref('rekap_gabungan');
+        const rekapDisRef = database.ref('rekap_sesi_dis');
         const adminAccRef = database.ref('admin_ktp_acc');
         const botLiburRef = database.ref('bot_status/libur_dadakan');
         const botRestartRef = database.ref('bot_status/restart_request');
@@ -355,6 +356,7 @@
         let listKasbonGlobal = [];
         let listRekapArsipGlobal = [];
         let listRekapGabunganGlobal = [];
+        let dataDisFirebaseGlobal = {};
         let daftarMemberGlobal = {};
         let barisTerpilihUntukGabung = new Set();
         let totalProfitKotorSaatIni = 0;
@@ -825,6 +827,11 @@
             renderRekapBulanan();
         });
 
+        rekapDisRef.on('value', (snapshot) => {
+            dataDisFirebaseGlobal = snapshot.val() || {};
+            renderRekapBulanan();
+        });
+
         function parseTanggalIndo(strTanggal) {
             if (!strTanggal || typeof strTanggal !== 'string') return null;
 
@@ -898,74 +905,6 @@
                 return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
             }
             return '2026-12';
-        }
-
-        // ==================== PERHITUNGAN MINGGU: MINGGU KE MINGGU ====================
-        // Minggu dimulai dari hari Minggu (getDay() === 0) sampai hari Minggu berikutnya (7 hari: Minggu..Sabtu, lalu Minggu berikutnya).
-        // Setiap blok minggu pada bulan yang dipilih dihitung dari hari Minggu pertama bulan itu (atau sisa hari di awal bulan sebelum hari Minggu pertama).
-        function getDaftarBlokMingguBulan(bulanStr) {
-            const [thnStr, blnStr] = bulanStr.split('-');
-            const tahun = parseInt(thnStr, 10) || 2026;
-            const bulanIdx = (parseInt(blnStr, 10) || 12) - 1;
-            const hariTerakhir = new Date(tahun, bulanIdx + 1, 0).getDate();
-
-            const namaBulanSingkat = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-            const blnLabel = namaBulanSingkat[bulanIdx] || '';
-
-            const blokList = [];
-            let tglMulai = 1;
-            let idx = 1;
-
-            while (tglMulai <= hariTerakhir) {
-                const dMulai = new Date(tahun, bulanIdx, tglMulai);
-                const dayOfWeek = dMulai.getDay(); // 0 = Minggu, 1 = Senin, ..., 6 = Sabtu
-
-                // Jika tglMulai bukan hari Minggu (misal awal bulan jatuh pada Senin-Sabtu),
-                // blok berakhir tepat sebelum hari Minggu berikutnya (Sabtu), lalu blok berikutnya dimulai hari Minggu!
-                let tglAkhir;
-                if (idx === 1 && dayOfWeek !== 0) {
-                    const hariSampaiSabtu = 6 - dayOfWeek;
-                    tglAkhir = Math.min(hariTerakhir, tglMulai + hariSampaiSabtu);
-                } else {
-                    // Dimulai pada hari Minggu: berjalan 7 hari (Minggu s/d Sabtu, dan berakhir menjelang hari Minggu berikutnya)
-                    tglAkhir = Math.min(hariTerakhir, tglMulai + 6);
-                }
-
-                const isMulaiMinggu = dMulai.getDay() === 0;
-                const dAkhir = new Date(tahun, bulanIdx, tglAkhir);
-                const nextDayAfterAkhir = tglAkhir < hariTerakhir ? `${tglAkhir + 1} ${blnLabel}` : `Akhir ${blnLabel}`;
-                const rentangTeks = isMulaiMinggu
-                    ? `Min ${tglMulai}–${tglAkhir} ${blnLabel} (s/d Min ${nextDayAfterAkhir})`
-                    : `Tgl ${tglMulai}–${tglAkhir} ${blnLabel} (pra-Min)`;
-
-                blokList.push({
-                    no: idx,
-                    startDay: tglMulai,
-                    endDay: tglAkhir,
-                    labelJudul: `Minggu ke-${idx}`,
-                    rentangTeks: rentangTeks
-                });
-
-                tglMulai = tglAkhir + 1;
-                idx++;
-            }
-
-            return blokList;
-        }
-
-        function getMingguKeDalamBulan(item, bulanStr) {
-            const d = getTanggalObjItem(item);
-            if (!d) return 1;
-            const targetBulan = bulanStr || `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-            const blokList = getDaftarBlokMingguBulan(targetBulan);
-            const hari = d.getDate();
-
-            for (const blok of blokList) {
-                if (hari >= blok.startDay && hari <= blok.endDay) {
-                    return blok.no;
-                }
-            }
-            return 1;
         }
 
         function isTransaksiValidRekap(item) {
@@ -1502,20 +1441,127 @@
             renderRekapBulanan();
         }
 
-        function getStorageKeyPajakMinggu(bulan, mingguKe) {
-            return `pgm_pajak_${bulan}_m${mingguKe}`;
+        // ==================== SISTEM SESI DIS 1, DIS 2, DST. ====================
+        function getStorageKeyDisBulan(bulan) {
+            return `pgm_sesi_dis_${bulan}`;
         }
 
-        function getPajakMingguTersimpan(bulan, mingguKe) {
-            const val = localStorage.getItem(getStorageKeyPajakMinggu(bulan, mingguKe));
-            if (val === null || val === '') return '';
-            const num = parseFloat(val);
-            return isNaN(num) ? '' : String(num);
+        function getStateDisBulan(bulan) {
+            let fbState = dataDisFirebaseGlobal[bulan];
+            let localState = null;
+            try {
+                const raw = localStorage.getItem(getStorageKeyDisBulan(bulan));
+                if (raw) localState = JSON.parse(raw);
+            } catch (e) {}
+
+            const merged = {
+                completedDis: {},
+                pajakDis: {}
+            };
+
+            if (localState && typeof localState === 'object') {
+                if (localState.completedDis) Object.assign(merged.completedDis, localState.completedDis);
+                if (localState.pajakDis) Object.assign(merged.pajakDis, localState.pajakDis);
+            }
+            if (fbState && typeof fbState === 'object') {
+                if (fbState.completedDis) Object.assign(merged.completedDis, fbState.completedDis);
+                if (fbState.pajakDis) Object.assign(merged.pajakDis, fbState.pajakDis);
+            }
+
+            return merged;
         }
 
-        function onInputPajakMinggu(bulan, mingguKe, rawVal) {
-            localStorage.setItem(getStorageKeyPajakMinggu(bulan, mingguKe), rawVal);
-            hitungUlangTotalDanMinggu();
+        function simpanStateDisBulan(bulan, stateObj) {
+            try {
+                localStorage.setItem(getStorageKeyDisBulan(bulan), JSON.stringify(stateObj));
+            } catch (e) {}
+            rekapDisRef.child(bulan).set(stateObj).catch(() => {});
+        }
+
+        function getDaftarDisAktifBulan(bulan, totalTransaksiBulan) {
+            const state = getStateDisBulan(bulan);
+            const completedMap = state.completedDis || {};
+            const pajakMap = state.pajakDis || {};
+
+            const disNumbers = new Set([1]);
+            Object.keys(completedMap).forEach(k => {
+                const n = parseInt(k, 10);
+                if (!isNaN(n) && n >= 1) disNumbers.add(n);
+            });
+            Object.keys(pajakMap).forEach(k => {
+                const n = parseInt(k, 10);
+                if (!isNaN(n) && n >= 1) disNumbers.add(n);
+            });
+
+            // Jika DIS terakhir yang ada sudah ditandai selesai, buka DIS berikutnya otomatis
+            let maxDis = Math.max(...Array.from(disNumbers));
+            while (completedMap[maxDis] && completedMap[maxDis].selesai === true) {
+                maxDis += 1;
+                disNumbers.add(maxDis);
+            }
+
+            // Jika transaksi sudah banyak pada DIS terakhir yang belum selesai, tetap pertahankan minimal DIS aktif
+            if (totalTransaksiBulan === 0 && Object.keys(completedMap).length === 0) {
+                return [1];
+            }
+
+            return Array.from(disNumbers).sort((a, b) => a - b);
+        }
+
+        function getDisUntukTransaksi(item, bulan, daftarDis) {
+            const state = getStateDisBulan(bulan);
+            const completedMap = state.completedDis || {};
+
+            // Jika transaksi memiliki penanda disSesinya sendiri, hormati selama DIS tersebut valid
+            if (typeof item.disSesi === 'number' && item.disSesi >= 1) {
+                return item.disSesi;
+            }
+
+            // Cari DIS pertama yang belum selesai (aktif berjalan)
+            const aktifDis = daftarDis.find(d => !(completedMap[d] && completedMap[d].selesai === true));
+            return aktifDis || daftarDis[daftarDis.length - 1] || 1;
+        }
+
+        function onInputPajakDis(bulan, disKe, rawVal) {
+            const state = getStateDisBulan(bulan);
+            if (!state.pajakDis) state.pajakDis = {};
+            state.pajakDis[disKe] = rawVal;
+            simpanStateDisBulan(bulan, state);
+            hitungUlangTotalDanDis();
+        }
+
+        function selesaikanDis(bulan, disKe, stats) {
+            const state = getStateDisBulan(bulan);
+            const nilaiPajak = parseFloat(state.pajakDis?.[disKe] ?? 0) || 0;
+            const hasilBersih = (stats?.profit || 0) - nilaiPajak;
+
+            if (!confirm(`Tandai DIS ${disKe} sebagai SELESAI?\n• Omzet DIS ${disKe}: Rp ${(stats?.omzet || 0).toLocaleString('id-ID')}\n• Hasil Kotor: Rp ${(stats?.profit || 0).toLocaleString('id-ID')}\n• Pajak: Rp ${nilaiPajak.toLocaleString('id-ID')}\n• Hasil Bersih: Rp ${hasilBersih.toLocaleString('id-ID')}\n\nSetelah selesai, DIS ${disKe + 1} akan dibuka otomatis.`)) {
+                return;
+            }
+
+            if (!state.completedDis) state.completedDis = {};
+            state.completedDis[disKe] = {
+                selesai: true,
+                selesaiPada: new Date().toISOString(),
+                omzetTerkunci: stats?.omzet || 0,
+                profitTerkunci: stats?.profit || 0,
+                pajakTerkunci: nilaiPajak,
+                bersihTerkunci: hasilBersih,
+                jumlahTrx: stats?.pelanggan || 0
+            };
+
+            simpanStateDisBulan(bulan, state);
+            renderRekapBulanan();
+        }
+
+        function bukaKembaliDis(bulan, disKe) {
+            if (!confirm(`Buka kembali DIS ${disKe} agar bisa diedit?`)) return;
+            const state = getStateDisBulan(bulan);
+            if (state.completedDis && state.completedDis[disKe]) {
+                delete state.completedDis[disKe];
+            }
+            simpanStateDisBulan(bulan, state);
+            renderRekapBulanan();
         }
 
         function hitungFeeAdminItem(item, nominal) {
@@ -1534,25 +1580,33 @@
             return 3500;
         }
 
-        let dataMingguSaatIni = {};
-        let blokMingguAktif = [];
+        let dataDisSaatIni = {};
+        let listDisAktifBulanIni = [1];
 
-        function hitungUlangTotalDanMinggu() {
+        function hitungUlangTotalDanDis() {
+            const selectBulan = document.getElementById('filter-bulan-rekap');
+            const bulanDipilih = selectBulan ? selectBulan.value : '2026-12';
+            const state = getStateDisBulan(bulanDipilih);
+            const completedMap = state.completedDis || {};
+
             let totalPajakBulanan = 0;
 
-            blokMingguAktif.forEach((blok) => {
-                const m = blok.no;
-                const stats = dataMingguSaatIni[m] || { omzet: 0, profit: 0, pelanggan: 0 };
-                const inputEl = document.getElementById(`input-pajak-m${m}`);
-                const bersihEl = document.getElementById(`bersih-m${m}`);
+            listDisAktifBulanIni.forEach((d) => {
+                const stats = dataDisSaatIni[d] || { omzet: 0, profit: 0, pelanggan: 0 };
+                const isSelesai = !!(completedMap[d] && completedMap[d].selesai === true);
+                const inputEl = document.getElementById(`input-pajak-dis${d}`);
+                const bersihEl = document.getElementById(`bersih-dis${d}`);
 
-                const nilaiPajak = inputEl ? (parseFloat(inputEl.value) || 0) : 0;
+                const nilaiPajak = isSelesai
+                    ? (parseFloat(completedMap[d].pajakTerkunci) || 0)
+                    : (inputEl ? (parseFloat(inputEl.value) || 0) : 0);
+
                 totalPajakBulanan += nilaiPajak;
 
-                const sisaBersihMinggu = stats.profit - nilaiPajak;
+                const sisaBersihDis = stats.profit - nilaiPajak;
                 if (bersihEl) {
-                    bersihEl.innerText = `Rp ${sisaBersihMinggu.toLocaleString('id-ID')}`;
-                    bersihEl.className = sisaBersihMinggu < 0
+                    bersihEl.innerText = `Rp ${sisaBersihDis.toLocaleString('id-ID')}`;
+                    bersihEl.className = sisaBersihDis < 0
                         ? "text-sm font-black text-rose-400"
                         : "text-sm font-black text-emerald-400";
                 }
@@ -1576,51 +1630,39 @@
         function renderRekapBulanan() {
             const selectBulan = document.getElementById('filter-bulan-rekap');
             const tbodyRinci = document.getElementById('tabel-rekap-rinci');
-            const gridMingguan = document.getElementById('grid-rekap-mingguan');
-            if (!selectBulan || !tbodyRinci || !gridMingguan) return;
+            const gridDis = document.getElementById('grid-rekap-mingguan');
+            if (!selectBulan || !tbodyRinci || !gridDis) return;
 
             const bulanDipilih = selectBulan.value;
             const labelBulanTeks = selectBulan.options[selectBulan.selectedIndex]?.text || bulanDipilih;
             const elLabelBulanMinggu = document.getElementById('label-bulan-minggu');
             if (elLabelBulanMinggu) elLabelBulanMinggu.innerText = labelBulanTeks;
 
-            blokMingguAktif = getDaftarBlokMingguBulan(bulanDipilih);
-
             tbodyRinci.innerHTML = '';
             window._mapBarisRekapSaatIni = {};
-
-            dataMingguSaatIni = {};
-            blokMingguAktif.forEach((blok) => {
-                dataMingguSaatIni[blok.no] = { omzet: 0, profit: 0, pelanggan: 0 };
-            });
 
             const semuaDataRekap = [
                 ...listRekapGabunganGlobal,
                 ...listKasbonGlobal,
                 ...listRekapArsipGlobal
-            ];
+            ].filter(item => isTransaksiValidRekap(item) && getKodeBulanDariItem(item) === bulanDipilih);
+
+            listDisAktifBulanIni = getDaftarDisAktifBulan(bulanDipilih, semuaDataRekap.length);
+            dataDisSaatIni = {};
+            listDisAktifBulanIni.forEach((d) => {
+                dataDisSaatIni[d] = { omzet: 0, profit: 0, pelanggan: 0 };
+            });
 
             let totalPelangganValid = 0;
             let totalOmzet = 0;
             let totalProfit = 0;
-            let adaData = false;
 
             semuaDataRekap.forEach((item, idx) => {
-                if (!isTransaksiValidRekap(item)) {
-                    return;
-                }
-
-                const kodeBulanItem = getKodeBulanDariItem(item);
-                if (kodeBulanItem !== bulanDipilih) {
-                    return;
-                }
-
-                adaData = true;
                 totalPelangganValid++;
 
-                const mingguKe = getMingguKeDalamBulan(item, bulanDipilih);
-                if (!dataMingguSaatIni[mingguKe]) {
-                    dataMingguSaatIni[mingguKe] = { omzet: 0, profit: 0, pelanggan: 0 };
+                const disKe = getDisUntukTransaksi(item, bulanDipilih, listDisAktifBulanIni);
+                if (!dataDisSaatIni[disKe]) {
+                    dataDisSaatIni[disKe] = { omzet: 0, profit: 0, pelanggan: 0 };
                 }
 
                 const rowUid = item.gabunganKeyId || item.arsipKeyId || item.keyId || ('row_' + idx);
@@ -1635,16 +1677,16 @@
                 totalOmzet += totalTrans;
                 totalProfit += totalKeuntunganItem;
 
-                dataMingguSaatIni[mingguKe].omzet += totalTrans;
-                dataMingguSaatIni[mingguKe].profit += totalKeuntunganItem;
-                dataMingguSaatIni[mingguKe].pelanggan += 1;
+                dataDisSaatIni[disKe].omzet += totalTrans;
+                dataDisSaatIni[disKe].profit += totalKeuntunganItem;
+                dataDisSaatIni[disKe].pelanggan += 1;
 
                 const isLunas = isStatusLunas(item);
                 let statusRincianBadge = isLunas ? 
                     `<span class="text-emerald-400 font-bold">Lunas</span>` : 
                     `<span class="text-amber-400 font-bold">Belum Lunas</span>`;
 
-                statusRincianBadge += ` <span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[9px] font-bold">M${mingguKe}</span>`;
+                statusRincianBadge += ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-black">DIS ${disKe}</span>`;
 
                 if (item.isGabungan) {
                     statusRincianBadge += ` <span class="ml-1 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-bold">Gabungan (${item.jumlahGabungan || 2}x)</span>`;
@@ -1697,65 +1739,92 @@
                 tbodyRinci.appendChild(tr);
             });
 
-            if (!adaData) {
+            if (semuaDataRekap.length === 0) {
                 tbodyRinci.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada transaksi di bulan ini (Rp 0).</td></tr>`;
             }
 
-            gridMingguan.innerHTML = '';
-            blokMingguAktif.forEach((blok) => {
-                const m = blok.no;
-                const stats = dataMingguSaatIni[m] || { omzet: 0, profit: 0, pelanggan: 0 };
-                const pajakTersimpan = getPajakMingguTersimpan(bulanDipilih, m);
-                const nilaiPajak = parseFloat(pajakTersimpan) || 0;
-                const bersihMinggu = stats.profit - nilaiPajak;
+            const stateDis = getStateDisBulan(bulanDipilih);
+            const completedMap = stateDis.completedDis || {};
+            const pajakMap = stateDis.pajakDis || {};
+
+            gridDis.innerHTML = '';
+            listDisAktifBulanIni.forEach((d) => {
+                const stats = dataDisSaatIni[d] || { omzet: 0, profit: 0, pelanggan: 0 };
+                const isSelesai = !!(completedMap[d] && completedMap[d].selesai === true);
+
+                const pajakValStr = isSelesai
+                    ? String(completedMap[d].pajakTerkunci ?? pajakMap[d] ?? 0)
+                    : String(pajakMap[d] ?? '');
+                const nilaiPajak = parseFloat(pajakValStr) || 0;
+                const bersihDis = stats.profit - nilaiPajak;
 
                 const card = document.createElement('div');
-                card.className = "bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 flex flex-col justify-between";
+                card.className = isSelesai
+                    ? "bg-slate-950/90 border border-emerald-500/40 rounded-xl p-4 space-y-3 flex flex-col justify-between shadow-lg"
+                    : "bg-slate-950 border border-amber-500/35 rounded-xl p-4 space-y-3 flex flex-col justify-between shadow-lg";
+
                 card.innerHTML = `
-                    <div class="flex items-start justify-between border-b border-slate-800/80 pb-2 gap-1">
+                    <div class="flex items-start justify-between border-b border-slate-800/80 pb-2.5 gap-2">
                         <div>
-                            <div class="text-xs font-black text-white">${blok.labelJudul}</div>
-                            <div class="text-[10px] text-slate-400 leading-tight mt-0.5">${blok.rentangTeks}</div>
-                            <div class="text-[10px] text-slate-500 mt-0.5">${stats.pelanggan} trx</div>
+                            <div class="text-sm font-black text-white flex items-center gap-2">
+                                <span>DIS ${d}</span>
+                                ${isSelesai
+                                    ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[9px] font-black">SELESAI</span>`
+                                    : `<span class="px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-black">BERJALAN</span>`
+                                }
+                            </div>
+                            <div class="text-[10px] text-slate-400 mt-0.5">${stats.pelanggan} transaksi tercatat</div>
                         </div>
-                        <span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[10px] font-bold shrink-0">M${m}</span>
+                        <span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-mono text-[10px] font-bold shrink-0">DIS ${d}</span>
                     </div>
 
-                    <div class="space-y-1 text-xs">
+                    <div class="space-y-1.5 text-xs">
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] text-slate-400">Omzet:</span>
+                            <span class="text-[11px] text-slate-400">Omzet DIS ${d}:</span>
                             <span class="font-mono font-bold text-sky-400">Rp ${stats.omzet.toLocaleString('id-ID')}</span>
                         </div>
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] text-slate-400">Hasil Kotor:</span>
+                            <span class="text-[11px] text-slate-400">Hasil Kotor:</span>
                             <span class="font-mono font-extrabold text-amber-400">Rp ${stats.profit.toLocaleString('id-ID')}</span>
                         </div>
                     </div>
 
                     <div>
-                        <label for="input-pajak-m${m}" class="block text-[10px] text-rose-400 font-bold mb-1">
-                            <i class="fas fa-receipt mr-1"></i> Uang Pajak M${m} (Ketik):
+                        <label for="input-pajak-dis${d}" class="block text-[10px] text-rose-400 font-bold mb-1">
+                            <i class="fas fa-receipt mr-1"></i> Potong Pajak DIS ${d} (Rp):
                         </label>
                         <input
                             type="number"
-                            id="input-pajak-m${m}"
-                            value="${pajakTersimpan}"
+                            id="input-pajak-dis${d}"
+                            value="${pajakValStr}"
                             min="0"
                             step="any"
                             placeholder="0"
-                            oninput="onInputPajakMinggu('${bulanDipilih}', ${m}, this.value)"
-                            class="w-full bg-slate-900 border border-rose-500/40 rounded-lg px-2.5 py-1 text-xs font-extrabold text-rose-400 font-mono focus:outline-none focus:border-rose-400"
+                            ${isSelesai ? 'disabled' : ''}
+                            oninput="onInputPajakDis('${bulanDipilih}', ${d}, this.value)"
+                            class="w-full bg-slate-900 border border-rose-500/40 rounded-lg px-2.5 py-1.5 text-xs font-extrabold text-rose-400 font-mono focus:outline-none focus:border-rose-400 disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                     </div>
 
                     <div class="pt-2 border-t border-slate-800/80 flex items-center justify-between">
-                        <span class="text-[10px] text-emerald-300 font-bold">Hasil Bersih:</span>
-                        <span id="bersih-m${m}" class="text-sm font-black ${bersihMinggu < 0 ? 'text-rose-400' : 'text-emerald-400'}">
-                            Rp ${bersihMinggu.toLocaleString('id-ID')}
+                        <span class="text-[11px] text-emerald-300 font-bold">Hasil Bersih:</span>
+                        <span id="bersih-dis${d}" class="text-sm font-black ${bersihDis < 0 ? 'text-rose-400' : 'text-emerald-400'}">
+                            Rp ${bersihDis.toLocaleString('id-ID')}
                         </span>
                     </div>
+
+                    <div class="pt-1">
+                        ${!isSelesai
+                            ? `<button type="button" onclick="selesaikanDis('${bulanDipilih}', ${d}, dataDisSaatIni[${d}])" class="w-full py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-xs transition cursor-pointer flex items-center justify-center gap-1.5 shadow">
+                                <i class="fas fa-check-double"></i> Selesai DIS ${d}
+                            </button>`
+                            : `<button type="button" onclick="bukaKembaliDis('${bulanDipilih}', ${d})" class="w-full py-1.5 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 font-bold text-[11px] transition cursor-pointer flex items-center justify-center gap-1.5">
+                                <i class="fas fa-lock-open"></i> Buka Kembali DIS ${d}
+                            </button>`
+                        }
+                    </div>
                 `;
-                gridMingguan.appendChild(card);
+                gridDis.appendChild(card);
             });
 
             totalProfitKotorSaatIni = totalProfit;
@@ -1765,7 +1834,7 @@
             document.getElementById('rekap-total-omzet').innerText = `Rp ${totalOmzet.toLocaleString('id-ID')}`;
             document.getElementById('rekap-total-profit').innerText = `Rp ${totalProfit.toLocaleString('id-ID')}`;
 
-            hitungUlangTotalDanMinggu();
+            hitungUlangTotalDanDis();
         }
     </script>
 </body>
