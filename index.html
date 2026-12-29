@@ -40,21 +40,21 @@
         </div>
     </div>
 
-    <!-- MODAL POPUP LIHAT FOTO KTP / BUKTI BAYAR -->
+    <!-- MODAL POPUP LIHAT FOTO KTP / SIM / BUKTI BAYAR -->
     <div id="modal-ktp" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
         <div class="bg-slate-900 border border-amber-500/30 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl relative">
             <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-                <h3 class="text-sm font-bold text-amber-400 flex items-center gap-2">
-                    <i class="fas fa-id-card"></i> Foto Identitas / Bukti Pembayaran
+                <h3 id="modal-ktp-judul" class="text-sm font-bold text-amber-400 flex items-center gap-2">
+                    <i class="fas fa-id-card"></i> Foto Identitas (KTP / SIM) / Bukti Pembayaran
                 </h3>
                 <button onclick="tutupModalKtp()" class="text-slate-400 hover:text-white text-lg"><i class="fas fa-times"></i></button>
             </div>
             <div class="flex justify-center bg-slate-950 p-2 rounded-xl border border-slate-800">
-                <img id="modal-ktp-img" src="" alt="Foto KTP" class="max-h-80 w-auto object-contain rounded-lg">
+                <img id="modal-ktp-img" src="" alt="Foto Identitas" class="max-h-80 w-auto object-contain rounded-lg">
             </div>
-            <div class="flex justify-between items-center text-xs text-slate-400">
+            <div class="flex justify-between items-center gap-2 text-xs text-slate-400">
                 <span id="modal-ktp-nama" class="font-bold text-white"></span>
-                <a id="modal-ktp-download" href="#" target="_blank" download="Berkas-PGM.png" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition flex items-center gap-1.5">
+                <a id="modal-ktp-download" href="#" target="_blank" download="Identitas-Member-PGM.png" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold transition flex items-center gap-1.5 shrink-0">
                     <i class="fas fa-download"></i> Unduh Foto
                 </a>
             </div>
@@ -195,6 +195,7 @@
                             <th class="p-3">Nama & Kelamin / Umur</th>
                             <th class="p-3">Alamat</th>
                             <th class="p-3">No. WA & Email</th>
+                            <th class="p-3 text-center">Identitas (KTP/SIM)</th>
                             <th class="p-3">Poin</th>
                             <th class="p-3">Status</th>
                             <th class="p-3 text-center">Gambar Scan</th>
@@ -203,7 +204,7 @@
                     </thead>
                     <tbody id="tabel-daftar-member" class="divide-y divide-slate-800">
                         <tr>
-                            <td colspan="7" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data member.</td>
+                            <td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data member.</td>
                         </tr>
                     </tbody>
                 </table>
@@ -385,6 +386,61 @@
             location.reload();
         }
 
+        // ==================== HELPER IDENTITAS KTP / SIM MEMBER ====================
+        function ekstrakIdentitasMember(dataObj = {}) {
+            if (!dataObj || typeof dataObj !== 'object') {
+                return { foto: '', jenis: '', nomor: '' };
+            }
+
+            const fotoKandidat = [
+                dataObj.identitasBase64,
+                dataObj.fotoIdentitasBase64,
+                dataObj.ktpBase64,
+                dataObj.fotoKtpBase64,
+                dataObj.simBase64,
+                dataObj.fotoSimBase64,
+                dataObj.identitasUrl,
+                dataObj.fotoIdentitasUrl,
+                dataObj.ktpUrl,
+                dataObj.simUrl,
+                dataObj.identitas?.fotoBase64,
+                dataObj.identitas?.base64,
+                dataObj.identitas?.url,
+                dataObj.ktp?.fotoBase64,
+                dataObj.ktp?.base64,
+                dataObj.ktp?.url,
+                dataObj.sim?.fotoBase64,
+                dataObj.sim?.base64,
+                dataObj.sim?.url
+            ];
+
+            const foto = fotoKandidat.find(v => typeof v === 'string' && v.trim().length > 0) || '';
+
+            const jenis = (
+                dataObj.jenisIdentitas ||
+                dataObj.tipeIdentitas ||
+                dataObj.identitasJenis ||
+                dataObj.identitas?.jenis ||
+                (dataObj.simBase64 || dataObj.fotoSimBase64 || dataObj.simUrl ? 'SIM' : '') ||
+                (dataObj.ktpBase64 || dataObj.fotoKtpBase64 || dataObj.ktpUrl ? 'KTP' : '') ||
+                (foto ? 'Identitas' : '')
+            ).toString().trim();
+
+            const nomor = (
+                dataObj.nomorIdentitas ||
+                dataObj.noIdentitas ||
+                dataObj.nik ||
+                dataObj.noKtp ||
+                dataObj.noSim ||
+                dataObj.identitas?.nomor ||
+                dataObj.ktp?.nomor ||
+                dataObj.sim?.nomor ||
+                ''
+            ).toString().trim();
+
+            return { foto, jenis, nomor };
+        }
+
         // ==================== PERSETUJUAN & DAFTAR MEMBER TETAP ====================
         memberRequestsRef.on('value', (snap) => {
             const val = snap.val() || {};
@@ -404,6 +460,9 @@
 
             container.innerHTML = '';
             pendingList.forEach((req) => {
+                const identitas = ekstrakIdentitasMember(req);
+                const infoIdentitasText = [identitas.jenis, identitas.nomor].filter(Boolean).join(' • ');
+
                 const div = document.createElement('div');
                 div.className = "bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-xs";
                 div.innerHTML = `
@@ -412,13 +471,21 @@
                             <div class="font-bold text-white">${req.nama || 'Pelanggan'} <span class="text-amber-400 font-normal">(${req.kelamin || '-'}, ${req.umur || '-'} th)</span></div>
                             <div class="text-[10px] text-slate-300 mt-0.5"><i class="fas fa-map-marker-alt text-sky-400 mr-1"></i>${req.alamat || '-'}</div>
                             <div class="text-[10px] text-slate-400 font-mono mt-0.5">${req.email || '-'} • WA: ${req.whatsapp || '-'}</div>
+                            ${infoIdentitasText ? `<div class="text-[10px] text-emerald-300 font-mono mt-0.5"><i class="fas fa-id-card mr-1"></i>${infoIdentitasText}</div>` : ''}
                             <div class="text-[10px] text-amber-400 font-bold mt-0.5">Biaya: Rp ${(Number(req.biaya || 2000)).toLocaleString('id-ID')} • ${req.tanggal || '-'}</div>
                         </div>
-                        ${req.buktiBase64 ? `
-                            <button type="button" class="btn-lihat-bukti px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer shrink-0">
-                                <i class="fas fa-image"></i> Bukti Bayar
-                            </button>
-                        ` : `<span class="text-[10px] text-rose-400">Tanpa Bukti</span>`}
+                        <div class="flex flex-col gap-1.5 shrink-0">
+                            ${identitas.foto ? `
+                                <button type="button" class="btn-lihat-identitas px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500 text-emerald-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer">
+                                    <i class="fas fa-id-card"></i> ${identitas.jenis || 'KTP/SIM'}
+                                </button>
+                            ` : `<span class="text-[10px] text-slate-500 italic">Tanpa KTP/SIM</span>`}
+                            ${req.buktiBase64 ? `
+                                <button type="button" class="btn-lihat-bukti px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500 text-sky-300 hover:text-slate-950 font-bold text-[10px] transition cursor-pointer">
+                                    <i class="fas fa-image"></i> Bukti Bayar
+                                </button>
+                            ` : `<span class="text-[10px] text-rose-400">Tanpa Bukti</span>`}
+                        </div>
                     </div>
                     <div class="flex gap-2 pt-1">
                         <button type="button" class="btn-setujui-member flex-1 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[11px] transition cursor-pointer">
@@ -430,9 +497,15 @@
                     </div>
                 `;
 
+                const btnIdentitas = div.querySelector('.btn-lihat-identitas');
+                if (btnIdentitas && identitas.foto) {
+                    const labelId = [identitas.jenis || 'Identitas', identitas.nomor].filter(Boolean).join(' - ');
+                    btnIdentitas.addEventListener('click', () => lihatKtp(identitas.foto, req.nama || '', `${req.email || '-'} | ${labelId}`));
+                }
+
                 const btnBukti = div.querySelector('.btn-lihat-bukti');
                 if (btnBukti && req.buktiBase64) {
-                    btnBukti.addEventListener('click', () => lihatKtp(req.buktiBase64, req.nama || '', req.email || ''));
+                    btnBukti.addEventListener('click', () => lihatKtp(req.buktiBase64, req.nama || '', `${req.email || '-'} | Bukti Bayar`));
                 }
                 div.querySelector('.btn-setujui-member').addEventListener('click', () => setujuiMember(req.uid));
                 div.querySelector('.btn-tolak-member').addEventListener('click', () => tolakMember(req.uid));
@@ -455,7 +528,7 @@
             if (badge) badge.innerText = `${entries.length} Member`;
 
             if (entries.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data member tersimpan.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="8" class="text-center py-6 text-slate-500 italic text-xs">Belum ada data member tersimpan.</td></tr>`;
                 return;
             }
 
@@ -466,6 +539,9 @@
                 const isActive = !isDeletedPermanent && !isBlocked && m.isMember === true;
                 const isStopped = !isDeletedPermanent && !isBlocked && !isActive && (m.requestStatus === 'STOPPED');
                 const bisaDipulihkan = isDeletedPermanent || isStopped;
+
+                const identitas = ekstrakIdentitasMember(m);
+                const infoSingkatId = [identitas.jenis, identitas.nomor].filter(Boolean).join(' • ');
 
                 let statusHtml = "";
                 if (isDeletedPermanent) {
@@ -496,6 +572,17 @@
                     <td class="p-3">
                         <div class="font-mono text-emerald-400 font-bold">${m.whatsapp || '-'}</div>
                         <div class="text-[9px] text-slate-400 font-mono">${m.email || '-'}</div>
+                    </td>
+                    <td class="p-3 text-center">
+                        ${identitas.foto ? `
+                            <button type="button" onclick="bukaIdentitasMember('${uid}')" class="px-2.5 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-[10px] transition cursor-pointer inline-flex items-center gap-1 shadow">
+                                <i class="fas fa-id-card"></i> Lihat ${identitas.jenis || 'KTP/SIM'}
+                            </button>
+                            ${infoSingkatId ? `<div class="text-[9px] text-slate-400 font-mono mt-1">${infoSingkatId}</div>` : ''}
+                        ` : `
+                            <span class="text-slate-500 text-[10px] italic">Belum Ada</span>
+                            ${infoSingkatId ? `<div class="text-[9px] text-slate-400 font-mono mt-0.5">${infoSingkatId}</div>` : ''}
+                        `}
                     </td>
                     <td class="p-3 font-mono font-black text-amber-400">
                         <div>${poinTampil} Poin</div>
@@ -540,6 +627,14 @@
                 `;
                 tbody.appendChild(tr);
             });
+        }
+
+        function bukaIdentitasMember(uid) {
+            const m = daftarMemberGlobal[uid] || {};
+            const identitas = ekstrakIdentitasMember(m);
+            if (!identitas.foto) return alert("Berkas identitas member tidak ditemukan.");
+            const detailId = [identitas.jenis || 'Identitas', identitas.nomor].filter(Boolean).join(' • ');
+            lihatKtp(identitas.foto, m.nama || 'Member', `${m.email || '-'} | ${detailId}`);
         }
 
         function bukaModalScanMember(uid) {
@@ -686,10 +781,16 @@
                 const memSnap = await membersRef.child(uid).once('value');
                 const memLama = memSnap.val() || {};
 
+                const identitasReq = ekstrakIdentitasMember(reqData);
+                const identitasLama = ekstrakIdentitasMember(memLama);
+                const fotoIdentitasFinal = identitasReq.foto || identitasLama.foto || '';
+                const jenisIdentitasFinal = identitasReq.jenis || identitasLama.jenis || (fotoIdentitasFinal ? 'KTP/SIM' : '');
+                const nomorIdentitasFinal = identitasReq.nomor || identitasLama.nomor || '';
+
                 const wasDeletedPermanent = memLama.isDeletedPermanent === true || memLama.requestStatus === 'DELETED_PERMANENT';
                 const poinAwal = wasDeletedPermanent ? 0 : Number(memLama.points || 0);
 
-                await membersRef.child(uid).set({
+                const payloadMember = {
                     ...memLama,
                     uid: uid,
                     nama: reqData.nama || memLama.nama || 'Member PGM Express',
@@ -698,6 +799,8 @@
                     kelamin: reqData.kelamin || memLama.kelamin || '-',
                     email: reqData.email || memLama.email || '-',
                     whatsapp: reqData.whatsapp || memLama.whatsapp || '-',
+                    jenisIdentitas: jenisIdentitasFinal,
+                    nomorIdentitas: nomorIdentitasFinal,
                     isMember: true,
                     isBlocked: false,
                     isDeletedPermanent: false,
@@ -705,14 +808,21 @@
                     points: poinAwal,
                     backupPoints: wasDeletedPermanent ? 0 : memLama.backupPoints,
                     activatedAt: Date.now()
-                });
+                };
+
+                if (fotoIdentitasFinal) {
+                    payloadMember.identitasBase64 = fotoIdentitasFinal;
+                    payloadMember.ktpBase64 = fotoIdentitasFinal;
+                }
+
+                await membersRef.child(uid).set(payloadMember);
 
                 await memberRequestsRef.child(uid).update({
                     status: 'APPROVED',
                     approvedAt: new Date().toISOString()
                 });
 
-                alert(`✅ Member ${reqData.nama || uid} berhasil disetujui! Data tetap tampil di Daftar Data Member.`);
+                alert(`✅ Member ${reqData.nama || uid} berhasil disetujui! Identitas & data tetap tampil di Daftar Data Member.`);
             } catch (err) {
                 alert("Gagal menyetujui member: " + err.message);
             }
@@ -1493,14 +1603,12 @@
                 if (!isNaN(n) && n >= 1) disNumbers.add(n);
             });
 
-            // Jika DIS terakhir yang ada sudah ditandai selesai, buka DIS berikutnya otomatis
             let maxDis = Math.max(...Array.from(disNumbers));
             while (completedMap[maxDis] && completedMap[maxDis].selesai === true) {
                 maxDis += 1;
                 disNumbers.add(maxDis);
             }
 
-            // Jika transaksi sudah banyak pada DIS terakhir yang belum selesai, tetap pertahankan minimal DIS aktif
             if (totalTransaksiBulan === 0 && Object.keys(completedMap).length === 0) {
                 return [1];
             }
@@ -1512,12 +1620,10 @@
             const state = getStateDisBulan(bulan);
             const completedMap = state.completedDis || {};
 
-            // Jika transaksi memiliki penanda disSesinya sendiri, hormati selama DIS tersebut valid
             if (typeof item.disSesi === 'number' && item.disSesi >= 1) {
                 return item.disSesi;
             }
 
-            // Cari DIS pertama yang belum selesai (aktif berjalan)
             const aktifDis = daftarDis.find(d => !(completedMap[d] && completedMap[d].selesai === true));
             return aktifDis || daftarDis[daftarDis.length - 1] || 1;
         }
